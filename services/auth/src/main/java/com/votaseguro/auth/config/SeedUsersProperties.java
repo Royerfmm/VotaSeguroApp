@@ -6,10 +6,10 @@ import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Accounts created at startup by {@link DevUserSeeder}. Only used in the "dev" profile.
+ * Accounts created at startup by {@link SeedUsersRunner} when {@code enabled} is true.
  */
 @ConfigurationProperties(prefix = "votaseguro.seed")
-public record SeedUsersProperties(List<SeedUser> users) {
+public record SeedUsersProperties(boolean enabled, List<SeedUser> users) {
 
     public SeedUsersProperties {
         users = users == null ? List.of() : List.copyOf(users);

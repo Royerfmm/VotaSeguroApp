@@ -12,7 +12,7 @@ variable "subnet_ids" {
 }
 
 variable "target_port" {
-  description = "NodePort of the API gateway service on the workers."
+  description = "Port of the api-gateway container on the application hosts."
   type        = number
 }
 

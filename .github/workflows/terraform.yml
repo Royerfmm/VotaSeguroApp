@@ -1,8 +1,9 @@
 # Infrastructure pipeline. QA and PROD live in two different AWS Academy labs (two AWS accounts); each GitHub
 # environment holds the session credentials of its own lab.
-#   pull request -> plan for QA, shown in the run summary
-#   push to main -> apply in QA
-#   manual run   -> plan or apply in QA or PROD; PROD needs the approval of the production environment reviewers
+#   pull request    -> plan for QA, shown in the run summary
+#   push to develop -> apply in QA
+#   push to main    -> apply in PROD (main only receives changes approved in a pull request)
+#   manual run      -> plan or apply in QA or PROD
 name: Terraform
 
 on:
@@ -11,7 +12,7 @@ on:
       - "infra/terraform/**"
       - ".github/workflows/terraform.yml"
   push:
-    branches: [main]
+    branches: [develop, main]
     paths:
       - "infra/terraform/**"
       - ".github/workflows/terraform.yml"
@@ -33,25 +34,18 @@ permissions:
 
 jobs:
   terraform:
-    name: ${{ github.event_name == 'workflow_dispatch' && inputs.action || (github.event_name == 'push' && 'apply' || 'plan') }} ${{ inputs.environment || 'qa' }}
+    name: Terraform ${{ github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref_name == 'main' && github.event_name == 'push' && 'prod' || 'qa') }}
     # Pull requests from forks never receive the AWS credentials.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment == 'prod' && 'production' || 'qa' }}
-    # Only one run at a time per environment; the S3 lock file also protects the state.
-    concurrency:
-      group: terraform-${{ inputs.environment || 'qa' }}
-      cancel-in-progress: false
+    environment: ${{ (github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref_name == 'main' && github.event_name == 'push' && 'prod' || 'qa')) == 'prod' && 'production' || 'qa' }}
     env:
-      TF_ENV: ${{ inputs.environment || 'qa' }}
+      TF_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref_name == 'main' && github.event_name == 'push' && 'prod' || 'qa') }}
       TF_ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || (github.event_name == 'push' && 'apply' || 'plan') }}
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
       # Administrator IPs for the bastion, as a list: ["190.10.20.30/32"].
       TF_VAR_admin_cidrs: ${{ vars.ADMIN_CIDRS }}
-    defaults:
-      run:
-        working-directory: infra/terraform/environments/${{ inputs.environment || 'qa' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -70,11 +64,13 @@ jobs:
           terraform_wrapper: false
 
       - name: Init with the state bucket of this lab
+        working-directory: infra/terraform/environments/${{ env.TF_ENV }}
         run: |
           ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
           terraform init -backend-config="bucket=votaseguro-${TF_ENV}-tfstate-${ACCOUNT_ID}"
 
       - name: Plan
+        working-directory: infra/terraform/environments/${{ env.TF_ENV }}
         run: |
           terraform plan -out=tfplan -no-color | tee plan.txt
           {
@@ -86,8 +82,5 @@ jobs:
 
       - name: Apply
         if: env.TF_ACTION == 'apply'
+        working-directory: infra/terraform/environments/${{ env.TF_ENV }}
         run: terraform apply -auto-approve tfplan
-
-      - name: Outputs
-        if: env.TF_ACTION == 'apply'
-        run: terraform output

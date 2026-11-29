@@ -1,4 +1,4 @@
-# QA environment (its own AWS Academy lab). Small and cheap: one worker that can grow to two.
+# QA environment (its own AWS Academy lab). Small and cheap: one application host that can grow to two.
 module "platform" {
   source = "../../modules/platform"
 
@@ -13,25 +13,26 @@ module "platform" {
 
   services = ["api-gateway", "auth", "voter-registry", "voting-district"]
 
-  # One database per microservice, as containers on the k3s data node.
+  # One database per microservice, as containers on the data host.
   databases = {
     auth            = { engine = "postgres", database = "auth_db", username = "auth_user" }
     voter-registry  = { engine = "postgres", database = "voter_registry_db", username = "voter_registry_user" }
     voting-district = { engine = "mysql", database = "voting_district_db", username = "voting_district_user" }
   }
 
-  # 5 instances at the start (NAT, bastion, server, data, 1 worker), 6 at most: the lab allows 9.
+  # 4 instances at the start (NAT, bastion, data host, 1 application host), 5 at most: the lab allows 9.
   sizing = {
-    nat_instance_type       = "t3.nano"
-    bastion_instance_type   = "t3.micro"
-    server_instance_type    = "t3.medium"
-    data_instance_type      = "t3.medium"
-    data_volume_size        = 20
-    worker_instance_type    = "t3.medium"
-    worker_min_size         = 1
-    worker_desired_capacity = 1
-    worker_max_size         = 2
+    nat_instance_type     = "t3.nano"
+    bastion_instance_type = "t3.micro"
+    data_instance_type    = "t3.medium"
+    data_volume_size      = 20
+    app_instance_type     = "t3.medium"
+    app_min_size          = 1
+    app_desired_capacity  = 1
+    app_max_size          = 2
   }
+
+  tracing_sampling_probability = "1.0"
 
   throttling = {
     rate_limit  = 50

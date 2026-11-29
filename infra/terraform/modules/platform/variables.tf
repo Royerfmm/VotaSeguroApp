@@ -37,7 +37,7 @@ variable "services" {
 }
 
 variable "databases" {
-  description = "Database of each microservice (containers on the k3s data node)."
+  description = "Database of each microservice (containers on the data host)."
   type = map(object({
     engine   = string
     database = string
@@ -46,17 +46,16 @@ variable "databases" {
 }
 
 variable "sizing" {
-  description = "Instance types and worker counts of the environment."
+  description = "Instance types and host counts of the environment."
   type = object({
-    bastion_instance_type   = string
-    nat_instance_type       = string
-    server_instance_type    = string
-    data_instance_type      = string
-    data_volume_size        = number
-    worker_instance_type    = string
-    worker_min_size         = number
-    worker_desired_capacity = number
-    worker_max_size         = number
+    bastion_instance_type = string
+    nat_instance_type     = string
+    data_instance_type    = string
+    data_volume_size      = number
+    app_instance_type     = string
+    app_min_size          = number
+    app_desired_capacity  = number
+    app_max_size          = number
   })
 }
 
@@ -68,10 +67,16 @@ variable "throttling" {
   })
 }
 
-variable "k3s_version" {
-  description = "Exact k3s version; empty means the latest stable."
+variable "compose_version" {
+  description = "Docker Compose plugin version installed on the hosts."
   type        = string
-  default     = ""
+  default     = "v5.7.1"
+}
+
+variable "tracing_sampling_probability" {
+  description = "Share of requests traced by the microservices."
+  type        = string
+  default     = "1.0"
 }
 
 variable "secret_recovery_days" {

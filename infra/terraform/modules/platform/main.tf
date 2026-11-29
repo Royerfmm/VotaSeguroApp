@@ -16,6 +16,17 @@ locals {
   name_prefix = "votaseguro-${var.environment}"
   ami_id      = nonsensitive(data.aws_ssm_parameter.al2023.value)
   account_id  = data.aws_caller_identity.current.account_id
+
+  # Compose files and n8n workflows uploaded to the configuration bucket (key => file in the repository).
+  infra_dir = "${path.root}/../../.."
+  config_files = merge(
+    { "app/compose.yml" = "${local.infra_dir}/compose/app/compose.yml" },
+    { "data/compose.yml" = "${local.infra_dir}/compose/data/compose.yml" },
+    { for f in fileset("${local.infra_dir}/n8n/init", "*") : "data/n8n/init/${f}" => "${local.infra_dir}/n8n/init/${f}" },
+    { for f in fileset("${local.infra_dir}/n8n/workflows", "*.json") : "data/n8n/workflows/${f}" => "${local.infra_dir}/n8n/workflows/${f}" },
+  )
+
+  image_tag_parameter = "/${local.name_prefix}/pipeline/image-tag"
 }
 
 module "network" {
@@ -42,73 +53,11 @@ module "bastion" {
   instance_profile_name = data.aws_iam_instance_profile.lab.name
 }
 
-module "load_balancer" {
-  source = "../load-balancer"
+module "config" {
+  source = "../config-bucket"
 
-  name_prefix = local.name_prefix
-  vpc_id      = module.network.vpc_id
-  subnet_ids  = module.network.app_subnet_ids
-  target_port = 30080
-}
-
-module "k3s" {
-  source = "../k3s-cluster"
-
-  name_prefix               = local.name_prefix
-  vpc_id                    = module.network.vpc_id
-  app_subnet_ids            = module.network.app_subnet_ids
-  data_subnet_id            = module.network.data_subnet_ids[0]
-  ami_id                    = local.ami_id
-  key_name                  = var.key_name
-  instance_profile_name     = data.aws_iam_instance_profile.lab.name
-  bastion_security_group_id = module.bastion.security_group_id
-  k3s_version               = var.k3s_version
-  ingress_node_port         = 30080
-  target_group_arns         = [module.load_balancer.target_group_arn]
-  secret_recovery_days      = var.secret_recovery_days
-
-  server_instance_type    = var.sizing.server_instance_type
-  data_instance_type      = var.sizing.data_instance_type
-  data_volume_size        = var.sizing.data_volume_size
-  worker_instance_type    = var.sizing.worker_instance_type
-  worker_min_size         = var.sizing.worker_min_size
-  worker_desired_capacity = var.sizing.worker_desired_capacity
-  worker_max_size         = var.sizing.worker_max_size
-
-  # The NAT must exist before the nodes boot: they download k3s from the internet.
-  depends_on = [module.network]
-}
-
-# The load balancer reaches the API gateway NodePort on the workers.
-resource "aws_vpc_security_group_ingress_rule" "nodes_from_alb" {
-  security_group_id            = module.k3s.nodes_security_group_id
-  description                  = "API gateway NodePort from the internal ALB"
-  ip_protocol                  = "tcp"
-  from_port                    = 30080
-  to_port                      = 30080
-  referenced_security_group_id = module.load_balancer.security_group_id
-
-  tags = { Component = "k3s" }
-}
-
-module "web" {
-  source = "../web-hosting"
-
-  bucket_name = "${local.name_prefix}-web-${local.account_id}"
-}
-
-module "api_gateway" {
-  source = "../api-gateway"
-
-  name_prefix            = local.name_prefix
-  vpc_id                 = module.network.vpc_id
-  subnet_ids             = module.network.app_subnet_ids
-  alb_listener_arn       = module.load_balancer.listener_arn
-  alb_security_group_id  = module.load_balancer.security_group_id
-  cors_allowed_origins   = [module.web.website_url]
-  throttling_rate_limit  = var.throttling.rate_limit
-  throttling_burst_limit = var.throttling.burst_limit
-  log_retention_days     = var.log_retention_days
+  bucket_name = "${local.name_prefix}-config-${local.account_id}"
+  files       = local.config_files
 }
 
 module "ecr" {
@@ -127,17 +76,94 @@ module "secrets" {
   recovery_window_days = var.secret_recovery_days
 }
 
+module "web" {
+  source = "../web-hosting"
+
+  bucket_name = "${local.name_prefix}-web-${local.account_id}"
+}
+
+module "load_balancer" {
+  source = "../load-balancer"
+
+  name_prefix = local.name_prefix
+  vpc_id      = module.network.vpc_id
+  subnet_ids  = module.network.app_subnet_ids
+  target_port = 8080
+}
+
+module "data_host" {
+  source = "../data-host"
+
+  name_prefix               = local.name_prefix
+  vpc_id                    = module.network.vpc_id
+  subnet_id                 = module.network.data_subnet_ids[0]
+  ami_id                    = local.ami_id
+  instance_type             = var.sizing.data_instance_type
+  volume_size               = var.sizing.data_volume_size
+  key_name                  = var.key_name
+  instance_profile_name     = data.aws_iam_instance_profile.lab.name
+  app_security_group_id     = module.app.security_group_id
+  bastion_security_group_id = module.bastion.security_group_id
+  config_bucket             = module.config.bucket_name
+  compose_version           = var.compose_version
+
+  # The NAT, the secrets and the Compose files must exist before the host boots.
+  depends_on = [module.network, module.secrets, module.config]
+}
+
+module "app" {
+  source = "../app-cluster"
+
+  name_prefix               = local.name_prefix
+  vpc_id                    = module.network.vpc_id
+  subnet_ids                = module.network.app_subnet_ids
+  ami_id                    = local.ami_id
+  instance_type             = var.sizing.app_instance_type
+  min_size                  = var.sizing.app_min_size
+  desired_capacity          = var.sizing.app_desired_capacity
+  max_size                  = var.sizing.app_max_size
+  key_name                  = var.key_name
+  instance_profile_name     = data.aws_iam_instance_profile.lab.name
+  alb_security_group_id     = module.load_balancer.security_group_id
+  bastion_security_group_id = module.bastion.security_group_id
+  target_group_arns         = [module.load_balancer.target_group_arn]
+  config_bucket             = module.config.bucket_name
+  config_version            = module.config.files_version
+  compose_version           = var.compose_version
+  data_host_ip              = module.data_host.private_ip
+  ecr_registry              = module.ecr.registry
+  web_url                   = module.web.website_url
+  image_tag_parameter       = local.image_tag_parameter
+
+  tracing_sampling_probability = var.tracing_sampling_probability
+
+  depends_on = [module.network, module.secrets]
+}
+
+module "api_gateway" {
+  source = "../api-gateway"
+
+  name_prefix            = local.name_prefix
+  vpc_id                 = module.network.vpc_id
+  subnet_ids             = module.network.app_subnet_ids
+  alb_listener_arn       = module.load_balancer.listener_arn
+  alb_security_group_id  = module.load_balancer.security_group_id
+  cors_allowed_origins   = [module.web.website_url]
+  throttling_rate_limit  = var.throttling.rate_limit
+  throttling_burst_limit = var.throttling.burst_limit
+  log_retention_days     = var.log_retention_days
+}
+
 # ---------------------------------------------------------------------------------------------------------
 # Values the GitHub Actions pipeline reads with `aws ssm get-parameter` (no need to read the Terraform state).
 # ---------------------------------------------------------------------------------------------------------
 locals {
   pipeline_parameters = {
-    "api-url"             = module.api_gateway.api_url
-    "web-url"             = module.web.website_url
-    "web-bucket"          = module.web.bucket_name
-    "ecr-registry"        = module.ecr.registry
-    "k3s-server-instance" = module.k3s.server_instance_id
-    "worker-asg"          = module.k3s.worker_asg_name
+    "api-url"      = module.api_gateway.api_url
+    "web-url"      = module.web.website_url
+    "web-bucket"   = module.web.bucket_name
+    "ecr-registry" = module.ecr.registry
+    "app-asg"      = module.app.asg_name
   }
 }
 
@@ -147,6 +173,19 @@ resource "aws_ssm_parameter" "pipeline" {
   name  = "/${local.name_prefix}/pipeline/${each.key}"
   type  = "String"
   value = each.value
+
+  tags = { Component = "pipeline" }
+}
+
+# Image tag the application hosts run. The pipeline writes it on every deployment, so Terraform only creates it.
+resource "aws_ssm_parameter" "image_tag" {
+  name  = local.image_tag_parameter
+  type  = "String"
+  value = "none"
+
+  lifecycle {
+    ignore_changes = [value]
+  }
 
   tags = { Component = "pipeline" }
 }

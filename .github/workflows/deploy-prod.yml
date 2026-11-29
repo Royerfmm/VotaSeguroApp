@@ -1,0 +1,88 @@
+# PROD delivery: runs after a green CI on main, that is, after the release owner approved and merged the pull
+# request develop -> main. It takes the images tested in QA (same tag), copies them to the PROD lab and
+# publishes the web app there.
+name: Deploy PROD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.values.outputs.services }}
+      image_tag: ${{ steps.values.outputs.image_tag }}
+      commit_sha: ${{ steps.values.outputs.commit_sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - id: values
+        run: |
+          echo "services=$(jq -c . .github/services.json)" >> "$GITHUB_OUTPUT"
+          echo "image_tag=$(git rev-parse HEAD^{tree} | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # Pulls from the QA registry the images that passed QA. If one is missing, this code was never tested in QA
+  # (for example a direct change on main) and the release stops here.
+  promote-images:
+    name: Take QA images
+    needs: setup
+    runs-on: ubuntu-latest
+    environment: qa
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Pull and save the images
+        run: |
+          TAG="${{ needs.setup.outputs.image_tag }}"
+          mkdir -p images
+          for SERVICE in $(echo '${{ needs.setup.outputs.services }}' | jq -r '.[]'); do
+            SOURCE="${{ steps.ecr.outputs.registry }}/votaseguro/${SERVICE}:${TAG}"
+            if ! docker pull "$SOURCE"; then
+              echo "::error::votaseguro/${SERVICE}:${TAG} is not in QA. Deploy this code to QA first (develop)."
+              exit 1
+            fi
+            docker tag "$SOURCE" "votaseguro/${SERVICE}:${TAG}"
+            mkdir -p "images/image-${SERVICE}"
+            docker save "votaseguro/${SERVICE}:${TAG}" | gzip > "images/image-${SERVICE}/image.tar.gz"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qa-images
+          path: images
+          retention-days: 7
+
+  publish:
+    name: Publish to PROD
+    needs: [setup, promote-images]
+    uses: ./.github/workflows/publish.yml
+    with:
+      github_environment: production
+      environment: prod
+      commit_sha: ${{ needs.setup.outputs.commit_sha }}
+      image_tag: ${{ needs.setup.outputs.image_tag }}
+      artifact_pattern: qa-images
+    secrets: inherit

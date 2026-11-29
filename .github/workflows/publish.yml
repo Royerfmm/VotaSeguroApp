@@ -1,5 +1,5 @@
-# Reusable job: publishes the images built by deploy.yml to the ECR of one lab and uploads the web app to its
-# S3 bucket. The values of the environment (registry, bucket, API URL) are read from SSM Parameter Store,
+# Reusable job: publishes the Docker images to the ECR of one lab, uploads the web app to its S3 bucket, replaces
+# the application hosts so they run the new images (Docker Compose) and runs the smoke tests. The values of the environment (registry, bucket, URLs) are read from SSM Parameter Store,
 # where Terraform writes them.
 name: Publish
 
@@ -17,6 +17,13 @@ on:
       commit_sha:
         type: string
         required: true
+      image_tag:
+        type: string
+        required: true
+      artifact_pattern:
+        description: "Artifacts that hold the images (image-* when built in this run)"
+        type: string
+        default: "image-*"
 
 permissions:
   contents: read
@@ -28,6 +35,7 @@ jobs:
     environment: ${{ inputs.github_environment }}
     env:
       PARAMETER_PATH: /votaseguro-${{ inputs.environment }}/pipeline
+      TAG: ${{ inputs.image_tag }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -47,26 +55,28 @@ jobs:
             echo "ECR_REGISTRY=$(get ecr-registry)"
             echo "WEB_BUCKET=$(get web-bucket)"
             echo "API_URL=$(get api-url)"
+            echo "WEB_URL=$(get web-url)"
+            echo "APP_ASG=$(get app-asg)"
           } >> "$GITHUB_ENV"
 
       - uses: aws-actions/amazon-ecr-login@v2
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: image-*
-          path: images
+          pattern: ${{ inputs.artifact_pattern }}
+          path: downloaded
 
       - name: Push images
         run: |
-          TAG="$(echo '${{ inputs.commit_sha }}' | cut -c1-12)"
-          for dir in images/image-*; do
-            SERVICE="${dir#images/image-}"
-            # Tags are immutable: if this version was already published, it is skipped.
+          for FILE in $(find downloaded -name image.tar.gz); do
+            SERVICE="$(basename "$(dirname "$FILE")")"
+            SERVICE="${SERVICE#image-}"
+            # Tags are immutable: a version already published is skipped.
             if aws ecr describe-images --repository-name "votaseguro/${SERVICE}" --image-ids imageTag="${TAG}" >/dev/null 2>&1; then
-              echo "votaseguro/${SERVICE}:${TAG} already in ${ECR_REGISTRY}"
+              echo "votaseguro/${SERVICE}:${TAG} already published"
               continue
             fi
-            gunzip -c "${dir}/image.tar.gz" | docker load
+            gunzip -c "$FILE" | docker load
             docker tag "votaseguro/${SERVICE}:${TAG}" "${ECR_REGISTRY}/votaseguro/${SERVICE}:${TAG}"
             docker push "${ECR_REGISTRY}/votaseguro/${SERVICE}:${TAG}"
           done
@@ -87,4 +97,27 @@ jobs:
           npm ci
           npm run build
           aws s3 sync dist "s3://${WEB_BUCKET}" --delete
-          echo "Web app: $(aws ssm get-parameter --name "${PARAMETER_PATH}/web-url" --query Parameter.Value --output text)" >> "$GITHUB_STEP_SUMMARY"
+
+      # The hosts read the image tag from SSM at boot; an instance refresh starts new hosts with it and removes
+      # the old ones once the new ones are running, so the API keeps answering.
+      - name: Deploy the new version to the application hosts
+        run: |
+          aws ssm put-parameter --name "${PARAMETER_PATH}/image-tag" --value "${TAG}" --overwrite >/dev/null
+          REFRESH_ID="$(aws autoscaling start-instance-refresh --auto-scaling-group-name "${APP_ASG}" \
+            --preferences '{"MinHealthyPercentage":100,"MaxHealthyPercentage":200,"InstanceWarmup":240}' \
+            --query InstanceRefreshId --output text)"
+          for attempt in $(seq 1 60); do
+            STATUS="$(aws autoscaling describe-instance-refreshes --auto-scaling-group-name "${APP_ASG}" \
+              --instance-refresh-ids "${REFRESH_ID}" --query 'InstanceRefreshes[0].Status' --output text)"
+            echo "Instance refresh: ${STATUS}"
+            case "${STATUS}" in
+              Successful) break ;;
+              Failed|Cancelled|RollbackSuccessful|RollbackFailed) exit 1 ;;
+            esac
+            sleep 30
+          done
+          [ "${STATUS}" = "Successful" ]
+
+      # Checks that the environment was created and wired correctly: web app online and API reachable.
+      - name: Smoke tests
+        run: bash .github/scripts/smoke-test.sh "$API_URL" "$WEB_URL"

@@ -1,11 +1,11 @@
-# Continuous integration: builds and tests every part of the monorepo on each pull request and on main.
-# A green run on main starts the deployment workflow (deploy.yml).
+# Continuous integration: builds and tests every part of the monorepo on each pull request and on the
+# develop (QA) and main (PROD) branches. A green run starts the deployment of that branch.
 name: CI
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [develop, main]
   workflow_dispatch:
 
 permissions:
@@ -16,13 +16,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The list of microservices lives in .github/services.json: add a new service there.
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.services.outputs.list }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: services
+        run: echo "list=$(jq -c . .github/services.json)" >> "$GITHUB_OUTPUT"
+
   services:
     name: Service ${{ matrix.service }}
+    needs: setup
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service: [api-gateway, auth, voter-registry, voting-district]
+        service: ${{ fromJSON(needs.setup.outputs.services) }}
     defaults:
       run:
         working-directory: services/${{ matrix.service }}

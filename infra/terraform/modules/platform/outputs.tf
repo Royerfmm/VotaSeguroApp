@@ -20,16 +20,12 @@ output "bastion_public_dns" {
   value = module.bastion.public_dns
 }
 
-output "k3s_server_private_ip" {
-  value = module.k3s.server_private_ip
+output "data_host_private_ip" {
+  value = module.data_host.private_ip
 }
 
-output "k3s_data_node_instance_id" {
-  value = module.k3s.data_instance_id
-}
-
-output "worker_asg_name" {
-  value = module.k3s.worker_asg_name
+output "app_asg_name" {
+  value = module.app.asg_name
 }
 
 output "secret_arns" {

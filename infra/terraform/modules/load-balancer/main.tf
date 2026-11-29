@@ -1,5 +1,5 @@
 # Internal Application Load Balancer: the target of API Gateway (through a VPC Link). It spreads the traffic
-# over the k3s workers of the Auto Scaling Group, on the NodePort of the API gateway microservice.
+# over the application hosts of the Auto Scaling Group, on the port of the api-gateway container.
 
 locals {
   tags = merge(var.tags, { Component = "load-balancer" })
@@ -23,7 +23,7 @@ resource "aws_security_group" "alb" {
   }
 
   egress {
-    description = "To the workers NodePort"
+    description = "To the api-gateway port of the application hosts"
     from_port   = var.target_port
     to_port     = var.target_port
     protocol    = "tcp"

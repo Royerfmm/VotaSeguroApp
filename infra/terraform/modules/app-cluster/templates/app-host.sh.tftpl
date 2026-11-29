@@ -1,0 +1,91 @@
+#!/bin/bash
+# First boot of an application host: installs Docker and Docker Compose and the start script as a service,
+# so the microservices start again after every stop and start of the instance.
+# Configuration version: ${config_version}
+set -euo pipefail
+
+mkdir -p /etc/docker
+echo '{"log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "3"}}' > /etc/docker/daemon.json
+dnf install -y docker jq
+systemctl enable --now docker
+mkdir -p /usr/libexec/docker/cli-plugins
+curl -fsSL -o /usr/libexec/docker/cli-plugins/docker-compose \
+  "https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-linux-x86_64"
+chmod +x /usr/libexec/docker/cli-plugins/docker-compose
+
+# Start script: downloads app/compose.yml, writes .env from Secrets Manager and SSM, signs in to ECR and starts
+# the containers with the image tag published by the pipeline.
+cat > /usr/local/bin/votaseguro-start <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+REGION="${region}"
+PREFIX="${name_prefix}"
+DIR=/opt/votaseguro/app
+
+secret() {
+  aws secretsmanager get-secret-value --region "$REGION" --secret-id "$PREFIX/$1" --query SecretString --output text
+}
+
+IMAGE_TAG="$(aws ssm get-parameter --region "$REGION" --name "${image_tag_parameter}" --query Parameter.Value --output text)"
+if [ "$IMAGE_TAG" = "none" ]; then
+  echo "No version published yet; the pipeline will start the containers."
+  exit 0
+fi
+
+mkdir -p "$DIR"
+aws s3 cp --region "$REGION" "s3://${config_bucket}/app/compose.yml" "$DIR/compose.yml"
+
+AUTH_DB="$(secret auth/database)"
+VOTER_DB="$(secret voter-registry/database)"
+DISTRICT_DB="$(secret voting-district/database)"
+RABBITMQ="$(secret rabbitmq/credentials)"
+
+umask 077
+cat > "$DIR/.env" <<ENV
+ECR_REGISTRY=${ecr_registry}
+IMAGE_TAG=$IMAGE_TAG
+DATA_HOST=${data_host_ip}
+WEB_URL=${web_url}
+TRACING_SAMPLING_PROBABILITY=${tracing_sampling_probability}
+AUTH_JWT_SECRET=$(secret auth/jwt-secret)
+ADMIN_PASSWORD=$(secret auth/admin-password)
+AUTH_DB_NAME=$(echo "$AUTH_DB" | jq -r .database)
+AUTH_DB_USER=$(echo "$AUTH_DB" | jq -r .username)
+AUTH_DB_PASSWORD=$(echo "$AUTH_DB" | jq -r .password)
+VOTER_REGISTRY_DB_NAME=$(echo "$VOTER_DB" | jq -r .database)
+VOTER_REGISTRY_DB_USER=$(echo "$VOTER_DB" | jq -r .username)
+VOTER_REGISTRY_DB_PASSWORD=$(echo "$VOTER_DB" | jq -r .password)
+VOTING_DISTRICT_DB_NAME=$(echo "$DISTRICT_DB" | jq -r .database)
+VOTING_DISTRICT_DB_USER=$(echo "$DISTRICT_DB" | jq -r .username)
+VOTING_DISTRICT_DB_PASSWORD=$(echo "$DISTRICT_DB" | jq -r .password)
+RABBITMQ_USER=$(echo "$RABBITMQ" | jq -r .username)
+RABBITMQ_PASSWORD=$(echo "$RABBITMQ" | jq -r .password)
+ENV
+
+aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "${ecr_registry}"
+cd "$DIR"
+docker compose pull --quiet
+docker compose up -d --remove-orphans
+SCRIPT
+chmod 700 /usr/local/bin/votaseguro-start
+
+cat > /etc/systemd/system/votaseguro.service <<'UNIT'
+[Unit]
+Description=VotaSeguro microservices
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/votaseguro-start
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now votaseguro.service

@@ -1,0 +1,75 @@
+# QA delivery: after a green CI on develop it builds one Docker image per microservice, publishes the images
+# and the web app to the QA lab, restarts the application hosts with the new images and runs the smoke tests.
+# After the user tests in QA, a person opens the pull request develop -> main; the release owner approves it and
+# the merge deploys the same images to PROD (deploy-prod.yml).
+name: Deploy QA
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-qa
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.values.outputs.services }}
+      image_tag: ${{ steps.values.outputs.image_tag }}
+      commit_sha: ${{ steps.values.outputs.commit_sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      # Images are tagged with the git tree hash: the merge into main has the same tree as develop, so PROD
+      # finds the exact images tested in QA.
+      - id: values
+        run: |
+          echo "services=$(jq -c . .github/services.json)" >> "$GITHUB_OUTPUT"
+          echo "image_tag=$(git rev-parse HEAD^{tree} | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build-images:
+    name: Build image ${{ matrix.service }}
+    needs: setup
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: ${{ fromJSON(needs.setup.outputs.services) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.setup.outputs.commit_sha }}
+
+      - name: Build
+        run: |
+          IMAGE="votaseguro/${{ matrix.service }}:${{ needs.setup.outputs.image_tag }}"
+          docker build -t "$IMAGE" "services/${{ matrix.service }}"
+          docker save "$IMAGE" | gzip > image.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.service }}
+          path: image.tar.gz
+          retention-days: 7
+
+  publish:
+    name: Publish to QA
+    needs: [setup, build-images]
+    uses: ./.github/workflows/publish.yml
+    with:
+      github_environment: qa
+      environment: qa
+      commit_sha: ${{ needs.setup.outputs.commit_sha }}
+      image_tag: ${{ needs.setup.outputs.image_tag }}
+    secrets: inherit

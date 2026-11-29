@@ -59,9 +59,10 @@ resource "aws_apigatewayv2_integration" "alb" {
   timeout_milliseconds = 30000
 }
 
-resource "aws_apigatewayv2_route" "default" {
+# Only the versioned API is public: /actuator and any other path of the gateway stay inside the VPC.
+resource "aws_apigatewayv2_route" "api_v1" {
   api_id    = aws_apigatewayv2_api.this.id
-  route_key = "$default"
+  route_key = "ANY /v1/{proxy+}"
   target    = "integrations/${aws_apigatewayv2_integration.alb.id}"
 }
 

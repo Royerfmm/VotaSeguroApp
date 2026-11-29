@@ -1,7 +1,7 @@
 # One VPC per environment over two availability zones, with three subnet tiers:
 #   public: NAT and bastion (the only resources with a public IP)
-#   app:    k3s control plane and worker nodes (private)
-#   data:   k3s data node that runs the database containers (private)
+#   app:    application hosts of the Auto Scaling Group and the internal load balancer (private)
+#   data:   data host that runs the database containers (private)
 
 locals {
   tags = merge(var.tags, { Component = "network" })

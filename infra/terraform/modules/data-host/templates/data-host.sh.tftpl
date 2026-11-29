@@ -1,0 +1,101 @@
+#!/bin/bash
+# First boot of the data host: mounts the data volume, installs Docker and Docker Compose, and installs the
+# start script as a service, so the containers start again after every stop and start of the instance.
+# To apply a new configuration later: sudo systemctl restart votaseguro
+set -euo pipefail
+
+# 1. Data volume. It is attached after the instance starts: wait for it. On Nitro instances it appears as an
+#    NVMe disk whose serial is the volume id without the dash. It is formatted only the first time.
+SERIAL="$(echo '${data_volume_id}' | tr -d '-')"
+DEVICE=""
+for _ in $(seq 1 60); do
+  DEVICE="$(lsblk -dno NAME,SERIAL | awk -v s="$SERIAL" '$2 == s {print "/dev/" $1}')"
+  [ -n "$DEVICE" ] && break
+  sleep 5
+done
+if [ -z "$DEVICE" ]; then
+  echo "Data volume ${data_volume_id} was not attached" >&2
+  exit 1
+fi
+if ! blkid "$DEVICE" >/dev/null 2>&1; then
+  mkfs.xfs "$DEVICE"
+fi
+mkdir -p /var/lib/votaseguro-data
+UUID="$(blkid -s UUID -o value "$DEVICE")"
+grep -q "$UUID" /etc/fstab || echo "UUID=$UUID /var/lib/votaseguro-data xfs defaults,nofail 0 2" >> /etc/fstab
+mount -a
+
+# 2. Docker keeps images and volumes on the data volume.
+mkdir -p /etc/docker /var/lib/votaseguro-data/docker
+echo '{"data-root": "/var/lib/votaseguro-data/docker", "log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "3"}}' > /etc/docker/daemon.json
+dnf install -y docker jq
+systemctl enable --now docker
+mkdir -p /usr/libexec/docker/cli-plugins
+curl -fsSL -o /usr/libexec/docker/cli-plugins/docker-compose \
+  "https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-linux-x86_64"
+chmod +x /usr/libexec/docker/cli-plugins/docker-compose
+
+# 3. Start script: downloads the Compose files, writes .env from Secrets Manager and starts the containers.
+cat > /usr/local/bin/votaseguro-start <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+REGION="${region}"
+PREFIX="${name_prefix}"
+DIR=/opt/votaseguro/data
+
+secret() {
+  aws secretsmanager get-secret-value --region "$REGION" --secret-id "$PREFIX/$1" --query SecretString --output text
+}
+
+mkdir -p "$DIR"
+aws s3 sync --region "$REGION" --delete "s3://${config_bucket}/data/" "$DIR/"
+
+AUTH_DB="$(secret auth/database)"
+VOTER_DB="$(secret voter-registry/database)"
+DISTRICT_DB="$(secret voting-district/database)"
+RABBITMQ="$(secret rabbitmq/credentials)"
+
+umask 077
+cat > "$DIR/.env" <<ENV
+AUTH_DB_NAME=$(echo "$AUTH_DB" | jq -r .database)
+AUTH_DB_USER=$(echo "$AUTH_DB" | jq -r .username)
+AUTH_DB_PASSWORD=$(echo "$AUTH_DB" | jq -r .password)
+VOTER_REGISTRY_DB_NAME=$(echo "$VOTER_DB" | jq -r .database)
+VOTER_REGISTRY_DB_USER=$(echo "$VOTER_DB" | jq -r .username)
+VOTER_REGISTRY_DB_PASSWORD=$(echo "$VOTER_DB" | jq -r .password)
+VOTING_DISTRICT_DB_NAME=$(echo "$DISTRICT_DB" | jq -r .database)
+VOTING_DISTRICT_DB_USER=$(echo "$DISTRICT_DB" | jq -r .username)
+VOTING_DISTRICT_DB_PASSWORD=$(echo "$DISTRICT_DB" | jq -r .password)
+VOTING_DISTRICT_DB_ROOT_PASSWORD=$(echo "$DISTRICT_DB" | jq -r .root_password)
+RABBITMQ_USER=$(echo "$RABBITMQ" | jq -r .username)
+RABBITMQ_PASSWORD=$(echo "$RABBITMQ" | jq -r .password)
+N8N_ENCRYPTION_KEY=$(secret n8n/encryption-key)
+VOTASEGURO_MAIL_FROM="${mail_from}"
+ENV
+
+cd "$DIR"
+docker compose pull --quiet
+docker compose up -d --remove-orphans
+SCRIPT
+chmod 700 /usr/local/bin/votaseguro-start
+
+cat > /etc/systemd/system/votaseguro.service <<'UNIT'
+[Unit]
+Description=VotaSeguro data containers
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/votaseguro-start
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now votaseguro.service

@@ -3,6 +3,7 @@ votaseguro:
   jwt:
     secret: ${AUTH_JWT_SECRET:local-dev-secret-change-me-0123456789abcdef}
   seed:
+    enabled: true
     users:
       - username: admin
         password: Admin123!

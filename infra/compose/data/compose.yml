@@ -1,0 +1,143 @@
+# Data host of QA and PROD: one database per microservice plus the shared platform tools, as Docker
+# containers. The data lives in Docker volumes on a dedicated EBS volume. The .env file next to this file is
+# written at boot from AWS Secrets Manager; no password is stored here.
+name: votaseguro-data
+
+services:
+  auth-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${AUTH_DB_NAME}
+      POSTGRES_USER: ${AUTH_DB_USER}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  voter-registry-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${VOTER_REGISTRY_DB_NAME}
+      POSTGRES_USER: ${VOTER_REGISTRY_DB_USER}
+      POSTGRES_PASSWORD: ${VOTER_REGISTRY_DB_PASSWORD}
+    ports:
+      - "5434:5432"
+    volumes:
+      - voter-registry-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  voting-district-db:
+    image: mysql:8.4.13
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${VOTING_DISTRICT_DB_NAME}
+      MYSQL_USER: ${VOTING_DISTRICT_DB_USER}
+      MYSQL_PASSWORD: ${VOTING_DISTRICT_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${VOTING_DISTRICT_DB_ROOT_PASSWORD}
+    ports:
+      - "3307:3306"
+    volumes:
+      - voting-district-db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4.3.8-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  # Declares the queues, creates the credentials and imports the workflows on every start, then exits.
+  n8n-init:
+    image: n8nio/n8n:2.49.7
+    entrypoint: ["sh", "/init/import-workflows.sh"]
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+      - ./n8n/init:/init:ro
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: "no"
+
+  n8n:
+    image: n8nio/n8n:2.49.7
+    restart: unless-stopped
+    environment:
+      GENERIC_TIMEZONE: America/Guayaquil
+      TZ: America/Guayaquil
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_LISTEN_ADDRESS: 0.0.0.0
+      VOTASEGURO_MAIL_FROM: ${VOTASEGURO_MAIL_FROM}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      n8n-init:
+        condition: service_completed_successfully
+
+  # E-mail sandbox: every e-mail sent by the environment lands here (inbox on port 8025, through the bastion).
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  # Observability: OpenTelemetry collector, Prometheus, Loki, Tempo and Grafana (port 3000, through the bastion).
+  grafana-lgtm:
+    image: grafana/otel-lgtm:0.41.1
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+      - "4317:4317"
+      - "4318:4318"
+    volumes:
+      - grafana-lgtm-data:/data
+
+volumes:
+  auth-db-data:
+  voter-registry-db-data:
+  voting-district-db-data:
+  rabbitmq-data:
+  n8n-data:
+  grafana-lgtm-data:

@@ -1,5 +1,5 @@
 # Bastion host: the only way in for administrators (SSH from their IP), as in the architecture.
-# From the bastion they reach the private k3s nodes and the database containers.
+# From the bastion they reach the private hosts and, through SSH tunnels, the admin consoles.
 
 locals {
   tags = merge(var.tags, { Component = "bastion" })

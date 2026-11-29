@@ -1,0 +1,72 @@
+# Application hosts of QA and PROD (EC2 instances of the Auto Scaling Group): the microservices as Docker
+# containers. The images come from ECR with the tag published by the pipeline. The .env file next to this file
+# is written at boot from AWS Secrets Manager and SSM Parameter Store.
+name: votaseguro-app
+
+x-common-environment: &common-environment
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
+  AUTH_JWT_SECRET: ${AUTH_JWT_SECRET}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://${DATA_HOST}:4318
+  TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY}
+
+services:
+  api-gateway:
+    image: ${ECR_REGISTRY}/votaseguro/api-gateway:${IMAGE_TAG}
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      <<: *common-environment
+      AUTH_SERVICE_URL: http://auth:8081
+      VOTER_REGISTRY_SERVICE_URL: http://voter-registry:8082
+      VOTING_DISTRICT_SERVICE_URL: http://voting-district:8083
+      CORS_ALLOWED_ORIGINS: ${WEB_URL}
+    # The only published port: the internal load balancer sends the API traffic here.
+    ports:
+      - "8080:8080"
+
+  auth:
+    image: ${ECR_REGISTRY}/votaseguro/auth:${IMAGE_TAG}
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      <<: *common-environment
+      AUTH_DB_HOST: ${DATA_HOST}
+      AUTH_DB_PORT: "5433"
+      AUTH_DB_NAME: ${AUTH_DB_NAME}
+      AUTH_DB_USER: ${AUTH_DB_USER}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      RABBITMQ_HOST: ${DATA_HOST}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      # First administrator of the environment; created only when it does not exist yet.
+      VOTASEGURO_SEED_ENABLED: "true"
+      VOTASEGURO_SEED_USERS_0_USERNAME: admin
+      VOTASEGURO_SEED_USERS_0_PASSWORD: ${ADMIN_PASSWORD}
+      VOTASEGURO_SEED_USERS_0_ROLES_0: ADMINISTRATOR
+      VOTASEGURO_SEED_USERS_0_FULLNAME: Administrador
+
+  voter-registry:
+    image: ${ECR_REGISTRY}/votaseguro/voter-registry:${IMAGE_TAG}
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      <<: *common-environment
+      VOTER_REGISTRY_DB_HOST: ${DATA_HOST}
+      VOTER_REGISTRY_DB_PORT: "5434"
+      VOTER_REGISTRY_DB_NAME: ${VOTER_REGISTRY_DB_NAME}
+      VOTER_REGISTRY_DB_USER: ${VOTER_REGISTRY_DB_USER}
+      VOTER_REGISTRY_DB_PASSWORD: ${VOTER_REGISTRY_DB_PASSWORD}
+      AUTH_SERVICE_URL: http://auth:8081
+      VOTING_DISTRICT_SERVICE_URL: http://voting-district:8083
+
+  voting-district:
+    image: ${ECR_REGISTRY}/votaseguro/voting-district:${IMAGE_TAG}
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      <<: *common-environment
+      VOTING_DISTRICT_DB_HOST: ${DATA_HOST}
+      VOTING_DISTRICT_DB_PORT: "3307"
+      VOTING_DISTRICT_DB_NAME: ${VOTING_DISTRICT_DB_NAME}
+      VOTING_DISTRICT_DB_USER: ${VOTING_DISTRICT_DB_USER}
+      VOTING_DISTRICT_DB_PASSWORD: ${VOTING_DISTRICT_DB_PASSWORD}

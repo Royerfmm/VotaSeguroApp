@@ -3,7 +3,7 @@
   Stops the EC2 instances of one environment to save lab credit (the resources stay created).
 
 .DESCRIPTION
-  Suspends the worker Auto Scaling Group first, so it does not replace the stopped workers, then stops every
+  Suspends the Auto Scaling Group of the application hosts first, so it does not replace them, then stops every
   running instance tagged Project=VotaSeguro and Environment=<env>. Start them again with start-env.ps1.
 
 .EXAMPLE
@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = "Stop"
 $env:AWS_PROFILE = $AwsProfile
 
-$asg = "votaseguro-$Environment-k3s-workers"
+$asg = "votaseguro-$Environment-app-hosts"
 aws autoscaling suspend-processes --region $Region --auto-scaling-group-name $asg `
     --scaling-processes Launch Terminate HealthCheck ReplaceUnhealthy AZRebalance AlarmNotification ScheduledActions
 Write-Host "Auto Scaling Group $asg suspended."

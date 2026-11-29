@@ -3,8 +3,8 @@
   Starts again the EC2 instances of one environment stopped with stop-env.ps1.
 
 .DESCRIPTION
-  Starts the NAT, bastion, k3s server and data node first, then the workers, and finally resumes the worker
-  Auto Scaling Group.
+  Starts the NAT, bastion and data host first, then the application hosts, and finally resumes their Auto
+  Scaling Group.
 
 .EXAMPLE
   .\infra\scripts\start-env.ps1 -Environment qa
@@ -31,19 +31,19 @@ function Get-StoppedInstances([string[]]$Roles) {
     return $ids -split '\s+'
 }
 
-$core = Get-StoppedInstances @("nat", "bastion", "k3s-server", "k3s-data")
+$core = Get-StoppedInstances @("nat", "bastion", "data-host")
 if ($core.Count -gt 0) {
     aws ec2 start-instances --region $Region --instance-ids $core | Out-Null
     aws ec2 wait instance-running --region $Region --instance-ids $core
     Write-Host "Started: $($core -join ' ')"
 }
 
-$workers = Get-StoppedInstances @("k3s-worker")
+$workers = Get-StoppedInstances @("app-host")
 if ($workers.Count -gt 0) {
     aws ec2 start-instances --region $Region --instance-ids $workers | Out-Null
-    Write-Host "Started workers: $($workers -join ' ')"
+    Write-Host "Started application hosts: $($workers -join ' ')"
 }
 
-$asg = "votaseguro-$Environment-k3s-workers"
+$asg = "votaseguro-$Environment-app-hosts"
 aws autoscaling resume-processes --region $Region --auto-scaling-group-name $asg
 Write-Host "Auto Scaling Group $asg resumed."
