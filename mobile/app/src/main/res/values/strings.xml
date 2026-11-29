@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- User-facing text (Spanish). Resource names are English; values are what the voter sees. -->
+<resources>
+    <string name="app_name">VotaSeguro</string>
+
+    <string name="login_title">Iniciar sesión</string>
+    <string name="login_subtitle">Ingrese con su cédula para ver sus datos y su lugar de votación.</string>
+    <string name="login_national_id">Cédula</string>
+    <string name="login_national_id_hint">10 dígitos</string>
+    <string name="login_password">Contraseña</string>
+    <string name="login_show_password">Ver</string>
+    <string name="login_hide_password">Ocultar</string>
+    <string name="login_submit">Ingresar</string>
+    <string name="login_submitting">Ingresando…</string>
+    <string name="login_help">La primera vez use la contraseña temporal que llegó a su correo; luego deberá cambiarla.</string>
+
+    <string name="password_title">Cambie su contraseña temporal</string>
+    <string name="password_description">Por seguridad, reemplace la contraseña temporal que recibió por correo antes de continuar.</string>
+    <string name="password_current">Contraseña temporal</string>
+    <string name="password_new">Nueva contraseña</string>
+    <string name="password_confirm">Repita la nueva contraseña</string>
+    <string name="password_rules">Mínimo 10 caracteres, con mayúsculas, minúsculas y números, y distinta de su cédula.</string>
+    <string name="password_submit">Guardar contraseña</string>
+    <string name="password_saving">Guardando…</string>
+
+    <string name="profile_title">Mis datos</string>
+    <string name="profile_sign_out">Cerrar sesión</string>
+    <string name="profile_loading">Cargando sus datos…</string>
+    <string name="profile_retry">Reintentar</string>
+    <string name="profile_personal_heading">Datos personales</string>
+    <string name="profile_full_name">Nombre completo</string>
+    <string name="profile_national_id">Cédula</string>
+    <string name="profile_birth_date">Fecha de nacimiento</string>
+    <string name="profile_polling_heading">Dónde vota</string>
+    <string name="profile_table">Mesa %1$d</string>
+    <string name="profile_polling_place">Recinto</string>
+    <string name="profile_polling_address">Dirección del recinto</string>
+    <string name="profile_polling_location">Cantón / Provincia</string>
+    <string name="profile_polling_unassigned">Por asignar</string>
+    <string name="profile_polling_unassigned_hint">Su recinto y mesa se asignarán antes de la elección. Vuelva a revisar más adelante.</string>
+    <string name="profile_reference">Referencia</string>
+    <string name="profile_faculty">Facultad</string>
+    <string name="profile_residence_hint">Para corregir su dirección o facultad, comuníquese con la administración del proceso electoral.</string>
+    <string name="profile_contact_heading">Datos de contacto</string>
+    <string name="profile_email">Correo electrónico</string>
+    <string name="profile_phone">Teléfono</string>
+    <string name="profile_address">Dirección</string>
+    <string name="profile_not_provided">Sin registrar</string>
+    <string name="profile_edit">Editar contacto</string>
+    <string name="profile_save">Guardar</string>
+    <string name="profile_saving">Guardando…</string>
+    <string name="profile_cancel">Cancelar</string>
+    <string name="profile_saved">Sus datos de contacto se guardaron.</string>
+    <string name="profile_contact_hint">El correo es obligatorio. Puede dejar el teléfono vacío para borrarlo.</string>
+    <string name="profile_phone_hint">Ejemplo: 0991234567 o +593991234567</string>
+
+    <string name="field_invalid_email">Ingrese un correo electrónico válido.</string>
+    <string name="field_invalid_phone">El teléfono debe tener entre 7 y 15 dígitos, con + opcional al inicio.</string>
+    <string name="field_email_required">Ingrese su correo electrónico.</string>
+    <string name="field_rejected">El servidor rechazó este dato. Revíselo.</string>
+
+    <string name="error_transaction_id">Código de transacción: %1$s</string>
+    <string name="error_invalid_national_id">La cédula ingresada no es una cédula ecuatoriana válida.</string>
+    <string name="error_role_not_allowed">Esta aplicación es solo para votantes.</string>
+    <string name="error_password_mismatch">Las contraseñas nuevas no coinciden.</string>
+    <string name="error_session_expired">Su sesión terminó. Ingrese nuevamente para continuar.</string>
+    <string name="error_connection">No se pudo conectar con el servidor. Verifique su conexión e intente nuevamente.</string>
+    <string name="error_unexpected">Ocurrió un error inesperado. Intente nuevamente.</string>
+    <string name="error_code_invalid_credentials">Cédula o contraseña incorrectas.</string>
+    <string name="error_code_validation_failed">Hay datos incompletos o con formato incorrecto.</string>
+    <string name="error_code_malformed_request">La solicitud no es válida.</string>
+    <string name="error_code_voter_not_found">No encontramos su registro de votante. Comuníquese con el organismo electoral.</string>
+    <string name="error_code_session_already_active">Ya tiene una sesión abierta en otro teléfono. Ciérrela allí o espere 5 minutos e intente nuevamente.</string>
+    <string name="error_code_password_change_required">Debe cambiar su contraseña temporal antes de continuar.</string>
+    <string name="error_code_weak_password">La nueva contraseña debe tener al menos 10 caracteres, con mayúsculas, minúsculas y números, y ser distinta de su cédula y de la contraseña temporal.</string>
+    <string name="error_code_invalid_current_password">La contraseña temporal no es correcta.</string>
+    <string name="error_code_rate_limited">Demasiados intentos. Espere un minuto e intente nuevamente.</string>
+    <string name="error_status_401">Su sesión no es válida o expiró. Ingrese nuevamente.</string>
+    <string name="error_status_403">No tiene permiso para realizar esta acción.</string>
+    <string name="error_status_404">No se encontró la información solicitada.</string>
+    <string name="error_status_500">Ocurrió un error en el servidor. Intente más tarde.</string>
+</resources>

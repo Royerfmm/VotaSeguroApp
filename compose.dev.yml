@@ -1,0 +1,153 @@
+# Local development environment: one database per microservice plus the shared platform tools
+# (message broker, automation, e-mail sandbox and observability).
+# Usage: cp .env.example .env && docker compose -f compose.dev.yml up -d
+name: votaseguro-dev
+
+services:
+  auth-db:
+    image: postgres:16-alpine
+    container_name: votaseguro-auth-db
+    environment:
+      POSTGRES_DB: ${AUTH_DB_NAME:-auth_db}
+      POSTGRES_USER: ${AUTH_DB_USER:-auth_user}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:-auth_pass}
+    ports:
+      - "${AUTH_DB_PORT:-5433}:5432"
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  voter-registry-db:
+    image: postgres:16-alpine
+    container_name: votaseguro-voter-registry-db
+    environment:
+      POSTGRES_DB: ${VOTER_REGISTRY_DB_NAME:-voter_registry_db}
+      POSTGRES_USER: ${VOTER_REGISTRY_DB_USER:-voter_registry_user}
+      POSTGRES_PASSWORD: ${VOTER_REGISTRY_DB_PASSWORD:-voter_registry_pass}
+    ports:
+      - "${VOTER_REGISTRY_DB_PORT:-5434}:5432"
+    volumes:
+      - voter-registry-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Voting District uses MySQL, as defined in the architecture (simple relational catalog data).
+  voting-district-db:
+    image: mysql:8.4.13
+    container_name: votaseguro-voting-district-db
+    environment:
+      MYSQL_DATABASE: ${VOTING_DISTRICT_DB_NAME:-voting_district_db}
+      MYSQL_USER: ${VOTING_DISTRICT_DB_USER:-voting_district_user}
+      MYSQL_PASSWORD: ${VOTING_DISTRICT_DB_PASSWORD:-voting_district_pass}
+      MYSQL_ROOT_PASSWORD: ${VOTING_DISTRICT_DB_ROOT_PASSWORD:-voting_district_root}
+    ports:
+      - "${VOTING_DISTRICT_DB_PORT:-3307}:3306"
+    volumes:
+      - voting-district-db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Message broker for jobs with retries and dead-letter queues (welcome e-mails, imports).
+  # Management console: http://localhost:15672
+  rabbitmq:
+    image: rabbitmq:4.3.8-management
+    container_name: votaseguro-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-votaseguro}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-votaseguro_pass}
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_CONSOLE_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  # One-shot step that runs before n8n on every start: declares the RabbitMQ queues, imports the credentials
+  # (built from this .env) and the workflows in infra/n8n/workflows, and publishes them. It exits when done.
+  n8n-init:
+    image: n8nio/n8n:2.49.7
+    container_name: votaseguro-n8n-init
+    entrypoint: ["sh", "/init/import-workflows.sh"]
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-local-dev-n8n-key-change-me}
+      RABBITMQ_USER: ${RABBITMQ_USER:-votaseguro}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-votaseguro_pass}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./infra/n8n/workflows:/workflows:ro
+      - ./infra/n8n/init:/init:ro
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: "no"
+
+  # Automation workflows (welcome e-mail). Editor: http://localhost:5678
+  n8n:
+    image: n8nio/n8n:2.49.7
+    container_name: votaseguro-n8n
+    environment:
+      GENERIC_TIMEZONE: America/Guayaquil
+      TZ: America/Guayaquil
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-local-dev-n8n-key-change-me}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      # Listen on IPv4: some Docker setups have no IPv6 and n8n would not start.
+      N8N_LISTEN_ADDRESS: 0.0.0.0
+      VOTASEGURO_MAIL_FROM: ${VOTASEGURO_MAIL_FROM:-VotaSeguro <no-reply@votaseguro.local>}
+      # Lets the workflows read VOTASEGURO_* variables (sender address).
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./infra/n8n/workflows:/workflows:ro
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      n8n-init:
+        condition: service_completed_successfully
+
+  # E-mail sandbox: catches every message sent in local development. Inbox: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    container_name: votaseguro-mailpit
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
+  # Observability in one container: OpenTelemetry collector, Prometheus, Loki, Tempo and Grafana.
+  # Grafana: http://localhost:3000 (admin / admin). Services send OTLP data to port 4318.
+  grafana-lgtm:
+    image: grafana/otel-lgtm:0.41.1
+    container_name: votaseguro-grafana-lgtm
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+      - "4317:4317"
+      - "4318:4318"
+    volumes:
+      - grafana-lgtm-data:/data
+
+volumes:
+  auth-db-data:
+  voter-registry-db-data:
+  voting-district-db-data:
+  rabbitmq-data:
+  n8n-data:
+  grafana-lgtm-data:

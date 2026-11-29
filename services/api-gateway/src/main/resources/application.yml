@@ -1,0 +1,91 @@
+spring:
+  threads:
+    virtual:
+      # Java 21 virtual threads: every proxied request waits on the network without holding a platform thread.
+      enabled: true
+  application:
+    name: api-gateway
+  servlet:
+    multipart:
+      # Voter import files (the voter registry accepts up to 5 MB).
+      max-file-size: 5MB
+      max-request-size: 6MB
+  http:
+    clients:
+      # Timeouts of the calls from the gateway to the microservices.
+      connect-timeout: 2s
+      read-timeout: 60s
+
+server:
+  port: ${API_GATEWAY_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/logs
+  otlp:
+    metrics:
+      export:
+        url: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/metrics
+        step: 30s
+
+# One circuit breaker per microservice plus one for the session check. When half of the last calls fail,
+# the circuit opens for 15 seconds and the gateway answers 503 right away.
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 3
+        register-health-indicator: true
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 10s
+    instances:
+      # Bulk voter imports can take longer than ordinary requests.
+      voterRegistry:
+        timeout-duration: 60s
+      sessionCheck:
+        timeout-duration: 2s
+
+votaseguro:
+  gateway:
+    auth-service-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+    voter-registry-url: ${VOTER_REGISTRY_SERVICE_URL:http://localhost:8082}
+    voting-district-url: ${VOTING_DISTRICT_SERVICE_URL:http://localhost:8083}
+    # Comma separated list of browser origins of the web console.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+    session-cache-ttl: ${GATEWAY_SESSION_CACHE_TTL:10s}
+    login-attempts-per-minute: ${GATEWAY_LOGIN_ATTEMPTS_PER_MINUTE:10}
+    requests-per-minute: ${GATEWAY_REQUESTS_PER_MINUTE:600}
+  jwt:
+    issuer: votaseguro-auth
+    # Required. The same secret the auth service signs tokens with.
+    secret: ${AUTH_JWT_SECRET:}
+
+logging:
+  pattern:
+    level: "%5p [txn:%X{transactionId:-}]"

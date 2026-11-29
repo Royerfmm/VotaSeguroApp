@@ -1,0 +1,19 @@
+votaseguro:
+  jwt:
+    secret: test-secret-for-automated-tests-0123456789
+    access-token-ttl: 15m
+
+# No collector runs during tests, so telemetry export is turned off.
+management:
+  tracing:
+    export:
+      enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          enabled: false

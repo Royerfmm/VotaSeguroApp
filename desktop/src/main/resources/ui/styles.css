@@ -1,0 +1,171 @@
+.root {
+    -fx-font-family: "Segoe UI", "Roboto", "Helvetica Neue", sans-serif;
+    -fx-font-size: 14px;
+    -fx-text-fill: #1d2733;
+}
+
+.background {
+    -fx-background-color: #f4f6f9;
+}
+
+.card {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d7dde5;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 24;
+}
+
+.title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.subtitle {
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+}
+
+.muted {
+    -fx-text-fill: #5b6776;
+}
+
+.field-label {
+    -fx-text-fill: #5b6776;
+    -fx-font-weight: bold;
+}
+
+.text-field, .password-field {
+    -fx-padding: 8 10;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-border-color: #d7dde5;
+    -fx-background-color: #ffffff;
+}
+
+.button {
+    -fx-background-color: #1f4e8c;
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+    -fx-padding: 9 18;
+    -fx-background-radius: 6;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: #163a69;
+}
+
+.error {
+    -fx-background-color: #fdecec;
+    -fx-text-fill: #a12626;
+    -fx-padding: 8 12;
+    -fx-background-radius: 6;
+}
+
+.topbar {
+    -fx-background-color: #1f4e8c;
+    -fx-padding: 12 24;
+}
+
+.topbar .label {
+    -fx-text-fill: #ffffff;
+}
+
+.topbar-title {
+    -fx-font-weight: bold;
+}
+
+.topbar .hyperlink {
+    -fx-text-fill: #ffffff;
+    -fx-underline: true;
+}
+
+
+.topbar-muted {
+    -fx-opacity: 0.85;
+}
+
+.menu {
+    -fx-background-color: #ffffff;
+    -fx-border-color: transparent #d7dde5 transparent transparent;
+    -fx-padding: 24 16;
+}
+
+.menu-heading {
+    -fx-text-fill: #5b6776;
+    -fx-font-weight: bold;
+    -fx-padding: 0 0 4 4;
+}
+
+.menu-item {
+    -fx-background-color: transparent;
+    -fx-text-fill: #1d2733;
+    -fx-alignment: center-left;
+    -fx-padding: 9 12;
+    -fx-background-radius: 6;
+}
+
+.menu-item:hover {
+    -fx-background-color: #eef2f7;
+}
+
+.menu-item-active {
+    -fx-background-color: #e8f0fb;
+    -fx-text-fill: #1f4e8c;
+}
+
+.menu-item:disabled {
+    -fx-opacity: 0.5;
+}
+
+.menu-note {
+    -fx-text-fill: #5b6776;
+    -fx-font-size: 12px;
+    -fx-padding: 0 4;
+}
+
+.field-value {
+    -fx-font-size: 16px;
+}
+
+.button-danger {
+    -fx-background-color: #a12626;
+}
+
+.button-danger:hover {
+    -fx-background-color: #7d1c1c;
+}
+
+.success {
+    -fx-background-color: #e6f4ea;
+    -fx-text-fill: #1e6b34;
+    -fx-padding: 8 12;
+    -fx-background-radius: 6;
+}
+
+.warning {
+    -fx-background-color: #fdf3e1;
+    -fx-text-fill: #8a5300;
+    -fx-padding: 8 12;
+    -fx-background-radius: 6;
+}
+
+/* "Realizar voto" wizard steps */
+.wizard-step {
+    -fx-padding: 4 10;
+    -fx-background-radius: 12;
+    -fx-background-color: #e5e7eb;
+    -fx-text-fill: #4b5563;
+}
+
+.wizard-step-active {
+    -fx-background-color: #1d4ed8;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.wizard-step-done {
+    -fx-background-color: #dcfce7;
+    -fx-text-fill: #166534;
+}

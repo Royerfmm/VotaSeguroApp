@@ -1,0 +1,79 @@
+{
+  "id": "VotaSeguroWelcome1",
+  "name": "VotaSeguro - Voter welcome e-mail",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "queue": "notification.voter-welcome",
+        "options": {
+          "acknowledge": "executionFinishesSuccessfully",
+          "jsonParseBody": true,
+          "onlyContent": true,
+          "assertQueue": false,
+          "assertExchange": false,
+          "parallelMessages": 5
+        }
+      },
+      "id": "6a1b7f4e-0d8c-4a0e-9a51-1f8a3c2b0001",
+      "name": "Voter account created",
+      "type": "n8n-nodes-base.rabbitmqTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "rabbitmq": {
+          "id": "VotaSeguroRabbit01",
+          "name": "VotaSeguro RabbitMQ"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.VOTASEGURO_MAIL_FROM || 'VotaSeguro <no-reply@votaseguro.local>' }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Bienvenido a VotaSeguro: su usuario y contraseña temporal",
+        "emailFormat": "both",
+        "text": "=Bienvenido a VotaSeguro, {{ $json.fullName }}\n\nSu cuenta de votante fue creada.\nUsuario: {{ $json.username }} (su número de cédula)\nContraseña temporal: {{ $json.temporaryPassword }}\n\nAl ingresar por primera vez el sistema le pedirá crear su propia contraseña (mínimo 10 caracteres, con mayúscula, minúscula y número).\n\nCódigo de transacción: {{ $json.transactionId }}",
+        "html": "=<div style=\"font-family: Arial, Helvetica, sans-serif; color: #1f2933; max-width: 560px; margin: 0 auto;\">\n  <h2 style=\"color: #1d4ed8;\">Bienvenido a VotaSeguro, {{ $json.fullName }}</h2>\n  <p>Su cuenta de votante fue creada. Con estos datos puede ingresar a la aplicación móvil de VotaSeguro para revisar su información y, cuando se publique, su lugar de votación.</p>\n  <table style=\"border-collapse: collapse; margin: 16px 0;\">\n    <tr><td style=\"padding: 6px 12px; background: #f1f5f9;\"><strong>Usuario</strong></td><td style=\"padding: 6px 12px;\">{{ $json.username }} (su número de cédula)</td></tr>\n    <tr><td style=\"padding: 6px 12px; background: #f1f5f9;\"><strong>Contraseña temporal</strong></td><td style=\"padding: 6px 12px; font-family: monospace; font-size: 16px;\">{{ $json.temporaryPassword }}</td></tr>\n  </table>\n  <p><strong>Importante:</strong> al ingresar por primera vez el sistema le pedirá crear su propia contraseña (mínimo 10 caracteres, con mayúscula, minúscula y número). La contraseña temporal deja de funcionar en ese momento.</p>\n  <p>Solo puede tener una sesión abierta a la vez en la aplicación móvil. Si no reconoce este registro, comuníquese con la administración electoral.</p>\n  <p style=\"color: #64748b; font-size: 12px;\">Código de transacción: {{ $json.transactionId }}. Este es un mensaje automático, no responda a este correo.</p>\n</div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "6a1b7f4e-0d8c-4a0e-9a51-1f8a3c2b0002",
+      "name": "Send welcome e-mail",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        280,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "VotaSeguroSmtp001",
+          "name": "VotaSeguro SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Voter account created": {
+      "main": [
+        [
+          {
+            "node": "Send welcome e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,41 @@
+# Local working guide: must never be committed
+CLAUDE.md
+# Detailed local notes of each folder: kept out of the repository
+README.local.md
+
+# Local environment variables
+.env
+*.env.local
+
+# IDEs and OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Java / Gradle / Maven
+target/
+build/
+.gradle/
+*.class
+*.log
+
+# JavaScript
+node_modules/
+dist/
+
+# Android
+local.properties
+*.apk
+*.aab
+.cxx/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+tfplan
+crash.log

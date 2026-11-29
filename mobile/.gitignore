@@ -1,0 +1,7 @@
+# Android Studio and Gradle files that are generated or specific to one machine
+local.properties
+.gradle/
+.kotlin/
+.idea/
+*.iml
+captures/

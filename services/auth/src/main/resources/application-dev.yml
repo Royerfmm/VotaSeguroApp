@@ -1,0 +1,26 @@
+# Local development only. Never activate this profile in QA or PROD.
+votaseguro:
+  jwt:
+    secret: ${AUTH_JWT_SECRET:local-dev-secret-change-me-0123456789abcdef}
+  seed:
+    users:
+      - username: admin
+        password: Admin123!
+        roles: [ADMINISTRATOR]
+        full-name: Administrador de prueba
+      - username: officer
+        password: Officer123!
+        roles: [POLLING_OFFICER]
+        full-name: Miembro de mesa de prueba
+      # The voter logs in with their national id, which links the account to the voter registry.
+      - username: "1712345675"
+        password: Voter123!
+        roles: [VOTER]
+        full-name: Votante de prueba
+        email: votante.prueba@uce.edu.ec
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

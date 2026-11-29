@@ -1,0 +1,11 @@
+# Local development only. Never activate this profile in QA or PROD.
+# The secret matches the auth service dev profile so its tokens are accepted here.
+votaseguro:
+  jwt:
+    secret: ${AUTH_JWT_SECRET:local-dev-secret-change-me-0123456789abcdef}
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
