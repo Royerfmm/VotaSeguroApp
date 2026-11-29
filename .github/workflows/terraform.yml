@@ -1,0 +1,93 @@
+# Infrastructure pipeline. QA and PROD live in two different AWS Academy labs (two AWS accounts); each GitHub
+# environment holds the session credentials of its own lab.
+#   pull request -> plan for QA, shown in the run summary
+#   push to main -> apply in QA
+#   manual run   -> plan or apply in QA or PROD; PROD needs the approval of the production environment reviewers
+name: Terraform
+
+on:
+  pull_request:
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment"
+        type: choice
+        options: [qa, prod]
+        default: qa
+      action:
+        description: "Action"
+        type: choice
+        options: [plan, apply]
+        default: plan
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: ${{ github.event_name == 'workflow_dispatch' && inputs.action || (github.event_name == 'push' && 'apply' || 'plan') }} ${{ inputs.environment || 'qa' }}
+    # Pull requests from forks never receive the AWS credentials.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment == 'prod' && 'production' || 'qa' }}
+    # Only one run at a time per environment; the S3 lock file also protects the state.
+    concurrency:
+      group: terraform-${{ inputs.environment || 'qa' }}
+      cancel-in-progress: false
+    env:
+      TF_ENV: ${{ inputs.environment || 'qa' }}
+      TF_ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || (github.event_name == 'push' && 'apply' || 'plan') }}
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      # Administrator IPs for the bastion, as a list: ["190.10.20.30/32"].
+      TF_VAR_admin_cidrs: ${{ vars.ADMIN_CIDRS }}
+    defaults:
+      run:
+        working-directory: infra/terraform/environments/${{ inputs.environment || 'qa' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # AWS Academy does not allow OIDC roles: the lab session credentials are stored as environment secrets
+      # (infra/scripts/set-github-aws-credentials.ps1) and expire with the lab session.
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.2"
+          terraform_wrapper: false
+
+      - name: Init with the state bucket of this lab
+        run: |
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          terraform init -backend-config="bucket=votaseguro-${TF_ENV}-tfstate-${ACCOUNT_ID}"
+
+      - name: Plan
+        run: |
+          terraform plan -out=tfplan -no-color | tee plan.txt
+          {
+            echo "### Terraform plan (${TF_ENV})"
+            echo '```'
+            grep -E '^(Plan:|No changes)' plan.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply
+        if: env.TF_ACTION == 'apply'
+        run: terraform apply -auto-approve tfplan
+
+      - name: Outputs
+        if: env.TF_ACTION == 'apply'
+        run: terraform output

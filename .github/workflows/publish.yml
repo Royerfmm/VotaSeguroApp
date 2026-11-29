@@ -1,0 +1,90 @@
+# Reusable job: publishes the images built by deploy.yml to the ECR of one lab and uploads the web app to its
+# S3 bucket. The values of the environment (registry, bucket, API URL) are read from SSM Parameter Store,
+# where Terraform writes them.
+name: Publish
+
+on:
+  workflow_call:
+    inputs:
+      github_environment:
+        description: "GitHub environment that holds the lab credentials (qa or production)"
+        type: string
+        required: true
+      environment:
+        description: "Terraform environment name (qa or prod)"
+        type: string
+        required: true
+      commit_sha:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.github_environment }}
+    env:
+      PARAMETER_PATH: /votaseguro-${{ inputs.environment }}/pipeline
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.commit_sha }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Read environment values
+        run: |
+          get() { aws ssm get-parameter --name "${PARAMETER_PATH}/$1" --query Parameter.Value --output text; }
+          {
+            echo "ECR_REGISTRY=$(get ecr-registry)"
+            echo "WEB_BUCKET=$(get web-bucket)"
+            echo "API_URL=$(get api-url)"
+          } >> "$GITHUB_ENV"
+
+      - uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          path: images
+
+      - name: Push images
+        run: |
+          TAG="$(echo '${{ inputs.commit_sha }}' | cut -c1-12)"
+          for dir in images/image-*; do
+            SERVICE="${dir#images/image-}"
+            # Tags are immutable: if this version was already published, it is skipped.
+            if aws ecr describe-images --repository-name "votaseguro/${SERVICE}" --image-ids imageTag="${TAG}" >/dev/null 2>&1; then
+              echo "votaseguro/${SERVICE}:${TAG} already in ${ECR_REGISTRY}"
+              continue
+            fi
+            gunzip -c "${dir}/image.tar.gz" | docker load
+            docker tag "votaseguro/${SERVICE}:${TAG}" "${ECR_REGISTRY}/votaseguro/${SERVICE}:${TAG}"
+            docker push "${ECR_REGISTRY}/votaseguro/${SERVICE}:${TAG}"
+          done
+          echo "### Images ${TAG} published to ${{ inputs.environment }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # The web app is built for each environment because the API URL is fixed at build time.
+      - name: Build and upload the web app
+        working-directory: web
+        env:
+          VITE_API_URL: ${{ env.API_URL }}
+        run: |
+          npm ci
+          npm run build
+          aws s3 sync dist "s3://${WEB_BUCKET}" --delete
+          echo "Web app: $(aws ssm get-parameter --name "${PARAMETER_PATH}/web-url" --query Parameter.Value --output text)" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,11 @@
+output "secret_arns" {
+  description = "ARN of every secret, by name."
+  value = merge(
+    {
+      jwt      = aws_secretsmanager_secret.jwt.arn
+      rabbitmq = aws_secretsmanager_secret.rabbitmq.arn
+      n8n      = aws_secretsmanager_secret.n8n.arn
+    },
+    { for name, secret in aws_secretsmanager_secret.database : "${name}-database" => secret.arn }
+  )
+}
