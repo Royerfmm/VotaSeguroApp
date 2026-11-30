@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, onUnauthorized, request } from './httpClient.js';
+import { ApiError, newTransactionId, onUnauthorized, request } from './httpClient.js';
 import { config } from '../config.js';
 import { mockFetch } from '../test/fetchMock.js';
 
@@ -60,5 +60,16 @@ describe('request', () => {
     unsubscribe();
 
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('newTransactionId', () => {
+  it('builds a UUID v4 when crypto.randomUUID is missing on plain HTTP pages', () => {
+    vi.spyOn(crypto, 'randomUUID', 'get').mockReturnValue(undefined);
+    try {
+      expect(newTransactionId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
