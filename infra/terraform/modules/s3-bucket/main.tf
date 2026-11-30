@@ -38,12 +38,13 @@ resource "terraform_data" "bucket" {
   }
 }
 
-# Cost allocation tags of the bucket (the provider default tags plus the module tags).
+# Cost allocation tags of the bucket (the provider default tags plus the module tags). The value is not quoted:
+# the Windows command prompt would pass the quotes to the AWS CLI, and it has no spaces, so no shell splits it.
 resource "terraform_data" "tags" {
   triggers_replace = [terraform_data.bucket.output.name, local.tag_set]
 
   provisioner "local-exec" {
-    command     = "aws s3api put-bucket-tagging --bucket ${terraform_data.bucket.output.name} --region ${local.region} --tagging \"TagSet=[${local.tag_set}]\""
+    command     = "aws s3api put-bucket-tagging --bucket ${terraform_data.bucket.output.name} --region ${local.region} --tagging TagSet=[${local.tag_set}]"
     environment = { AWS_PAGER = "" }
   }
 }

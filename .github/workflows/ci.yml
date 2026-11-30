@@ -1,11 +1,10 @@
-# Continuous integration: builds and tests every part of the monorepo on each pull request and on the
-# develop (QA) and main (PROD) branches. A green run starts the deployment of that branch.
+# Continuous integration: builds and tests every part of the monorepo on each pull request. On develop (QA) and
+# main (PROD) the deploy workflows run it first and only deploy when it is green.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [develop, main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:

@@ -4,10 +4,9 @@
 # the merge deploys the same images to PROD (deploy-prod.yml).
 name: Deploy QA
 
+# A push runs the workflow files of the pushed branch (a workflow_run would always use the ones on main).
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [develop]
   workflow_dispatch:
 
@@ -19,8 +18,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
   setup:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    needs: ci
     runs-on: ubuntu-latest
     outputs:
       services: ${{ steps.values.outputs.services }}
@@ -29,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
 
       # Images are tagged with the git tree hash: the merge into main has the same tree as develop, so PROD
       # finds the exact images tested in QA.
