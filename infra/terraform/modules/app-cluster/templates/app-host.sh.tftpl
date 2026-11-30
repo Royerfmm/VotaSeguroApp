@@ -1,6 +1,7 @@
 #!/bin/bash
-# First boot of an application host: installs Docker and Docker Compose and the start script as a service,
-# so the microservices start again after every stop and start of the instance.
+# First boot of an application host: installs Docker and Docker Compose, the start script as a service (so the
+# microservices start again after every stop and start of the instance) and a timer that checks the image tag
+# every minute, so a deployment only has to change the tag in SSM.
 # Configuration version: ${config_version}
 set -euo pipefail
 
@@ -66,8 +67,46 @@ aws ecr get-login-password --region "$REGION" | docker login --username AWS --pa
 cd "$DIR"
 docker compose pull --quiet
 docker compose up -d --remove-orphans
+echo "$IMAGE_TAG" > "$DIR/.image-tag"
 SCRIPT
 chmod 700 /usr/local/bin/votaseguro-start
+
+# Update check: restarts the service when the pipeline publishes a new image tag.
+cat > /usr/local/bin/votaseguro-update <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+WANTED="$(aws ssm get-parameter --region "${region}" --name "${image_tag_parameter}" --query Parameter.Value --output text)"
+RUNNING="$(cat /opt/votaseguro/app/.image-tag 2>/dev/null || echo none)"
+if [ "$WANTED" != "none" ] && [ "$WANTED" != "$RUNNING" ]; then
+  echo "New version $WANTED (running $RUNNING)"
+  systemctl restart votaseguro.service
+fi
+SCRIPT
+chmod 700 /usr/local/bin/votaseguro-update
+
+cat > /etc/systemd/system/votaseguro-update.service <<'UNIT'
+[Unit]
+Description=VotaSeguro image tag check
+After=votaseguro.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/votaseguro-update
+UNIT
+
+# The random delay keeps the hosts from restarting all at the same moment.
+cat > /etc/systemd/system/votaseguro-update.timer <<'UNIT'
+[Unit]
+Description=Checks the VotaSeguro image tag every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+RandomizedDelaySec=45
+
+[Install]
+WantedBy=timers.target
+UNIT
 
 cat > /etc/systemd/system/votaseguro.service <<'UNIT'
 [Unit]
@@ -89,3 +128,4 @@ UNIT
 
 systemctl daemon-reload
 systemctl enable --now votaseguro.service
+systemctl enable --now votaseguro-update.timer

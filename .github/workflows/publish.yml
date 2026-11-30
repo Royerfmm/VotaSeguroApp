@@ -1,6 +1,6 @@
-# Reusable job: publishes the Docker images to the ECR of one lab, uploads the web app to its S3 bucket, replaces
-# the application hosts so they run the new images (Docker Compose) and runs the smoke tests. The values of the environment (registry, bucket, URLs) are read from SSM Parameter Store,
-# where Terraform writes them.
+# Reusable job: publishes the Docker images to the ECR of one lab, uploads the web app to its S3 bucket, tells the
+# application hosts to run the new images (Docker Compose) and runs the smoke tests. The values of the environment
+# (registry, bucket, URLs) are read from SSM Parameter Store, where Terraform writes them.
 name: Publish
 
 on:
@@ -98,25 +98,14 @@ jobs:
           npm run build
           aws s3 sync dist "s3://${WEB_BUCKET}" --delete
 
-      # The hosts read the image tag from SSM at boot; an instance refresh starts new hosts with it and removes
-      # the old ones once the new ones are running, so the API keeps answering.
+      # The hosts check the image tag in SSM every minute and restart their containers when it changes. Hosts
+      # started from an older launch template (a configuration change) are replaced one at a time, and boot with
+      # the new tag. AWS Academy does not allow instance refreshes, so this replaces them.
       - name: Deploy the new version to the application hosts
         run: |
           aws ssm put-parameter --name "${PARAMETER_PATH}/image-tag" --value "${TAG}" --overwrite >/dev/null
-          REFRESH_ID="$(aws autoscaling start-instance-refresh --auto-scaling-group-name "${APP_ASG}" \
-            --preferences '{"MinHealthyPercentage":100,"MaxHealthyPercentage":200,"InstanceWarmup":240}' \
-            --query InstanceRefreshId --output text)"
-          for attempt in $(seq 1 60); do
-            STATUS="$(aws autoscaling describe-instance-refreshes --auto-scaling-group-name "${APP_ASG}" \
-              --instance-refresh-ids "${REFRESH_ID}" --query 'InstanceRefreshes[0].Status' --output text)"
-            echo "Instance refresh: ${STATUS}"
-            case "${STATUS}" in
-              Successful) break ;;
-              Failed|Cancelled|RollbackSuccessful|RollbackFailed) exit 1 ;;
-            esac
-            sleep 30
-          done
-          [ "${STATUS}" = "Successful" ]
+          echo "Image tag ${TAG} published; the hosts pick it up within two minutes."
+          bash .github/scripts/replace-outdated-hosts.sh "${APP_ASG}"
 
       # Checks that the environment was created and wired correctly: web app online and API reachable.
       - name: Smoke tests
