@@ -54,6 +54,7 @@ AUTH_DB="$(secret auth/database)"
 VOTER_DB="$(secret voter-registry/database)"
 DISTRICT_DB="$(secret voting-district/database)"
 RABBITMQ="$(secret rabbitmq/credentials)"
+SMTP="$(secret smtp/credentials)"
 
 umask 077
 cat > "$DIR/.env" <<ENV
@@ -70,7 +71,11 @@ VOTING_DISTRICT_DB_ROOT_PASSWORD=$(echo "$DISTRICT_DB" | jq -r .root_password)
 RABBITMQ_USER=$(echo "$RABBITMQ" | jq -r .username)
 RABBITMQ_PASSWORD=$(echo "$RABBITMQ" | jq -r .password)
 N8N_ENCRYPTION_KEY=$(secret n8n/encryption-key)
-VOTASEGURO_MAIL_FROM="${mail_from}"
+SMTP_HOST=$(echo "$SMTP" | jq -r .host)
+SMTP_PORT=$(echo "$SMTP" | jq -r .port)
+SMTP_USER=$(echo "$SMTP" | jq -r .username)
+SMTP_PASSWORD=$(echo "$SMTP" | jq -r .password)
+VOTASEGURO_MAIL_FROM="$(echo "$SMTP" | jq -r .from)"
 ENV
 
 cd "$DIR"

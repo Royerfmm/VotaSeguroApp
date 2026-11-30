@@ -58,12 +58,6 @@ variable "compose_version" {
   type        = string
 }
 
-variable "mail_from" {
-  description = "Sender of the e-mails sent by n8n."
-  type        = string
-  default     = "VotaSeguro <no-reply@votaseguro.local>"
-}
-
 variable "tags" {
   type    = map(string)
   default = {}

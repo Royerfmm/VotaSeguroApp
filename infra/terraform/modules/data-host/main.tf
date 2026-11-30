@@ -103,7 +103,6 @@ resource "aws_instance" "data" {
     config_bucket   = var.config_bucket
     compose_version = var.compose_version
     data_volume_id  = aws_ebs_volume.data.id
-    mail_from       = var.mail_from
   })
 
   # The databases must not be replaced by an AMI update; configuration changes are applied by the start

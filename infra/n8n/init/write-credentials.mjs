@@ -1,4 +1,4 @@
-// Writes the n8n credentials file for the local environment from the variables in .env, so no password is
+// Writes the n8n credentials file from the variables in .env, so no password is
 // stored in the repository. The fixed ids match the ones referenced by the workflows in ../workflows.
 // Usage: node write-credentials.mjs <output-file>
 
@@ -8,6 +8,11 @@ const output = process.argv[2];
 if (!output) {
   throw new Error('Missing output file argument');
 }
+
+// Without SMTP variables (local environment) the e-mails go to the Mailpit sandbox.
+const smtpHost = process.env.SMTP_HOST || 'mailpit';
+const smtpPort = Number(process.env.SMTP_PORT || 1025);
+const smtpUser = process.env.SMTP_USER ?? '';
 
 const credentials = [
   {
@@ -27,12 +32,13 @@ const credentials = [
     name: 'VotaSeguro SMTP',
     type: 'smtp',
     data: {
-      host: process.env.SMTP_HOST ?? 'mailpit',
-      port: Number(process.env.SMTP_PORT ?? 1025),
-      secure: false,
-      disableStartTls: true,
-      user: '',
-      password: '',
+      host: smtpHost,
+      port: smtpPort,
+      // Port 465 uses TLS from the start; other ports upgrade with STARTTLS when the server has a user.
+      secure: smtpPort === 465,
+      disableStartTls: !smtpUser,
+      user: smtpUser,
+      password: process.env.SMTP_PASSWORD ?? '',
     },
   },
 ];

@@ -122,3 +122,29 @@ resource "aws_secretsmanager_secret_version" "n8n" {
   secret_id     = aws_secretsmanager_secret.n8n.id
   secret_string = random_password.n8n.result
 }
+
+# Mail server n8n sends through. It starts pointing at the Mailpit sandbox of the data host; to send real
+# e-mails, replace the value with the data of an SMTP provider (aws secretsmanager put-secret-value).
+# Terraform only creates it and never overwrites a value changed by hand.
+resource "aws_secretsmanager_secret" "smtp" {
+  name                    = "${var.name_prefix}/smtp/credentials"
+  description             = "SMTP server, user, password and sender of the e-mails sent by n8n"
+  recovery_window_in_days = var.recovery_window_days
+
+  tags = merge(local.tags, { Service = "n8n" })
+}
+
+resource "aws_secretsmanager_secret_version" "smtp" {
+  secret_id = aws_secretsmanager_secret.smtp.id
+  secret_string = jsonencode({
+    host     = "mailpit"
+    port     = "1025"
+    username = ""
+    password = ""
+    from     = "VotaSeguro <no-reply@votaseguro.local>"
+  })
+
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
+}
