@@ -199,9 +199,70 @@ jobs:
           path: test-output/e2e
           retention-days: 30
 
+  load-tests:
+    name: Load test
+    needs: [setup, publish, e2e-tests]
+    # A short load test on every deployment, so the report always has load numbers. Longer runs: Load test QA.
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: qa
+    env:
+      RATE: "8"
+      DURATION: "1m"
+      P95_MS: "800"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.setup.outputs.commit_sha }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Read QA values
+        run: bash .github/scripts/read-qa-values.sh qa
+
+      - name: Run k6
+        id: k6
+        run: |
+          bash tests/wait-for-free-session.sh "$API_URL" DESKTOP
+          mkdir -p test-output/load
+          chmod 777 test-output/load
+          set +e
+          docker run --rm -u "$(id -u):$(id -g)" \
+            -v "$PWD/tests/load:/scripts:ro" -v "$PWD/test-output/load:/out" \
+            -e API_URL -e QA_TEST_USERNAME -e QA_TEST_PASSWORD -e RATE -e DURATION -e P95_MS \
+            -e K6_WEB_DASHBOARD=true -e K6_WEB_DASHBOARD_OPEN=false -e K6_WEB_DASHBOARD_EXPORT=/out/k6-report.html \
+            grafana/k6:1.8.3 run --summary-export /out/summary-k6.json /scripts/qa-load.js
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Summarize
+        if: ${{ !cancelled() }}
+        run: |
+          python3 .github/scripts/test_summary.py --name "api ($RATE req/s, $DURATION)" \
+            --kind load --k6 test-output/load/summary-k6.json --out test-output/load/summary.json
+
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-report
+          path: test-output/load
+          retention-days: 30
+
+      # k6 exits with 99 when a threshold (errors or p95) is not met: the job turns red.
+      - name: Check the thresholds
+        if: ${{ steps.k6.outputs.exit_code != '0' }}
+        run: |
+          echo "::error::k6 finished with code ${{ steps.k6.outputs.exit_code }} (99 = a threshold was not met)."
+          exit 1
+
   collect-logs:
     name: Collect logs
-    needs: [setup, publish, functional-tests, e2e-tests]
+    needs: [setup, publish, functional-tests, e2e-tests, load-tests]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     environment: qa
@@ -232,7 +293,7 @@ jobs:
 
   report:
     name: QA test report
-    needs: [setup, ci, publish, functional-tests, e2e-tests, collect-logs]
+    needs: [setup, ci, publish, functional-tests, e2e-tests, load-tests, collect-logs]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
@@ -251,7 +312,7 @@ jobs:
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          pattern: "{functional-report,e2e-report,qa-logs}"
+          pattern: "{functional-report,e2e-report,load-report,qa-logs}"
           path: report
 
       - name: Build the report

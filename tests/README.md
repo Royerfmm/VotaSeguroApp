@@ -7,7 +7,7 @@ each part and run in the CI workflow.
 |---|---|---|---|
 | `functional/` | API functional tests | Postman collection run with Newman | Deploy QA, after the deployment |
 | `e2e/` | End-to-end tests of the web console | Playwright (Chromium) | Deploy QA, after the functional tests |
-| `load/` | Load test of the API | k6 | By hand: Actions > Load test QA > Run workflow |
+| `load/` | Load test of the API | k6 | Deploy QA, a short run (8 req/s for 1 minute) after the E2E tests; longer runs by hand: Actions > Load test QA > Run workflow |
 
 All of them sign in with the `qa-automation` account, which only exists in QA. Its password is in AWS Secrets
 Manager (`votaseguro-qa/auth/qa-automation-password`) and the workflows read it from there. Each run registers a
@@ -20,7 +20,7 @@ logs of the microservices and in Grafana.
 
 Each Deploy QA run uploads the artifact `qa-test-report-<date>-<run>` with `index.html` (summary of every kind of
 test with links), the unit test and coverage reports, the Newman and Playwright reports and the logs of the
-microservices. The load test uploads `qa-load-report-<date>-<run>`. Artifacts are kept for 30 days.
+microservices. A load test started by hand uploads `qa-load-report-<date>-<run>`. Artifacts are kept for 30 days.
 
 ## Running them from a computer
 
