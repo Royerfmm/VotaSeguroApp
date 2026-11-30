@@ -8,7 +8,7 @@
   - Creates the environments: qa (any branch) and production (main only).
   - Protects main: changes only through a pull request approved by the code owner (.github/CODEOWNERS),
     administrators included.
-  - Sets the variable ADMIN_CIDRS (administrator IPs for the bastion) in both environments.
+  - Sets the secret ADMIN_CIDRS (administrator IPs for the bastion) in both environments.
 
   Requires the GitHub CLI (gh) signed in as an administrator of the repository.
 
@@ -72,10 +72,10 @@ Invoke-GitHubApi PUT "repos/$Repository/branches/main/protection" @{
 }
 Write-Host "Branch main protected."
 
-# 5. Variables.
+# 5. Administrator IPs, stored as a secret: the repository is public and secrets are masked in the logs.
 $cidrs = ConvertTo-Json @($AdminCidrs) -Compress
 foreach ($environment in "qa", "production") {
-    gh variable set ADMIN_CIDRS --env $environment --repo $Repository --body $cidrs
+    gh secret set ADMIN_CIDRS --env $environment --repo $Repository --body $cidrs
 }
 
 Write-Host "Done. Now load the lab credentials with set-github-aws-credentials.ps1 (qa and prod)."

@@ -16,8 +16,9 @@ variable "owner" {
 }
 
 variable "admin_cidrs" {
-  description = "Administrator public IP ranges allowed to SSH into the bastion, for example [\"190.10.20.30/32\"]. Comes from the GitHub variable ADMIN_CIDRS (TF_VAR_admin_cidrs)."
+  description = "Administrator public IP ranges allowed to SSH into the bastion, for example [\"190.10.20.30/32\"]. Comes from the GitHub secret ADMIN_CIDRS (TF_VAR_admin_cidrs). Sensitive: never printed in the public logs."
   type        = list(string)
+  sensitive   = true
 }
 
 variable "key_name" {

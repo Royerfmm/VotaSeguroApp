@@ -29,6 +29,7 @@ variable "instance_profile_name" {
 variable "admin_cidrs" {
   description = "Administrator IP ranges allowed to SSH into the bastion."
   type        = list(string)
+  sensitive   = true
 }
 
 variable "services" {

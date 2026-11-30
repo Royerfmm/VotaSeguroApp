@@ -29,6 +29,7 @@ variable "key_name" {
 variable "admin_cidrs" {
   description = "Public IP ranges (CIDR) of the administrators allowed to connect by SSH."
   type        = list(string)
+  sensitive   = true
 
   validation {
     condition     = length(var.admin_cidrs) > 0 && !contains(var.admin_cidrs, "0.0.0.0/0")

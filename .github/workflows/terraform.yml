@@ -45,7 +45,7 @@ jobs:
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
       # Administrator IPs for the bastion, as a list: ["190.10.20.30/32"].
-      TF_VAR_admin_cidrs: ${{ vars.ADMIN_CIDRS }}
+      TF_VAR_admin_cidrs: ${{ secrets.ADMIN_CIDRS }}
     steps:
       - uses: actions/checkout@v5
 
