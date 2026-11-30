@@ -2,11 +2,12 @@
 import { expect } from '@playwright/test';
 
 export const account = {
-  username: process.env.QA_TEST_USERNAME ?? 'qa-automation',
-  password: process.env.QA_TEST_PASSWORD ?? '',
+  username: process.env.QA_TEST_USERNAME || 'qa-automation',
+  password: process.env.QA_TEST_PASSWORD || '',
 };
 
-export const testEmail = process.env.QA_TEST_EMAIL ?? 'qa-automation@example.com';
+// An unset GitHub variable arrives as an empty string, so empty values fall back to the default too.
+export const testEmail = process.env.QA_TEST_EMAIL || 'qa-automation@example.com';
 
 /** Valid but random Ecuadorian national id (cedula): province, third digit below 6 and check digit. */
 export function randomNationalId() {
