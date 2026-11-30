@@ -76,3 +76,201 @@ jobs:
       commit_sha: ${{ needs.setup.outputs.commit_sha }}
       image_tag: ${{ needs.setup.outputs.image_tag }}
     secrets: inherit
+
+  # ---------------------------------------------------------------------------------------------------------
+  # Tests against QA after the deployment. Their reports and the logs of the microservices end up in one
+  # artifact, qa-test-report-<date>-<run>. A failed test turns the run red: do not open the pull request to main.
+  # ---------------------------------------------------------------------------------------------------------
+  functional-tests:
+    name: Functional tests
+    needs: [setup, publish]
+    runs-on: ubuntu-latest
+    environment: qa
+    outputs:
+      api_url: ${{ steps.urls.outputs.api_url }}
+      web_url: ${{ steps.urls.outputs.web_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.setup.outputs.commit_sha }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Read QA values
+        id: urls
+        run: |
+          bash .github/scripts/read-qa-values.sh qa
+          echo "api_url=$(grep '^API_URL=' "$GITHUB_ENV" | tail -1 | cut -d= -f2-)" >> "$GITHUB_OUTPUT"
+          echo "web_url=$(grep '^WEB_URL=' "$GITHUB_ENV" | tail -1 | cut -d= -f2-)" >> "$GITHUB_OUTPUT"
+
+      # The hosts switch to the new images within two minutes of the deployment.
+      - name: Wait for the new version
+        run: bash .github/scripts/wait-for-version.sh "$APP_ASG" "${{ needs.setup.outputs.image_tag }}" "$API_URL"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/functional/package-lock.json
+
+      - name: Run the Postman collection (Newman)
+        working-directory: tests/functional
+        env:
+          REPORT_DIR: ${{ github.workspace }}/test-output/functional
+          QA_TEST_EMAIL: ${{ vars.QA_TEST_EMAIL }}
+        run: |
+          npm ci
+          bash run.sh
+
+      - name: Summarize
+        if: ${{ !cancelled() }}
+        run: |
+          python3 .github/scripts/test_summary.py --name api --kind functional \
+            --junit "test-output/functional/*.xml" --out test-output/functional/summary.json
+
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: functional-report
+          path: test-output/functional
+          retention-days: 30
+
+  e2e-tests:
+    name: E2E tests
+    needs: [setup, publish, functional-tests]
+    # Runs even when a functional test failed, so the report shows both.
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: qa
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.setup.outputs.commit_sha }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Read QA values
+        run: bash .github/scripts/read-qa-values.sh qa
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/e2e/package-lock.json
+
+      - name: Install Playwright and Chromium
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run the web tests (Playwright)
+        working-directory: tests/e2e
+        env:
+          CI: "true"
+          REPORT_DIR: ${{ github.workspace }}/test-output/e2e
+          QA_TEST_EMAIL: ${{ vars.QA_TEST_EMAIL }}
+        run: |
+          bash ../wait-for-free-session.sh "$API_URL" WEB
+          npx playwright test
+
+      - name: Summarize
+        if: ${{ !cancelled() }}
+        run: |
+          python3 .github/scripts/test_summary.py --name web --kind e2e \
+            --junit "test-output/e2e/*.xml" --out test-output/e2e/summary.json
+
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: test-output/e2e
+          retention-days: 30
+
+  collect-logs:
+    name: Collect logs
+    needs: [setup, publish, functional-tests, e2e-tests]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    environment: qa
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.setup.outputs.commit_sha }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Read QA values
+        run: bash .github/scripts/read-qa-values.sh qa
+
+      - name: Download the container logs of the application hosts
+        run: bash .github/scripts/collect-logs.sh "$APP_ASG" "$CONFIG_BUCKET" "${{ github.run_id }}" qa-logs 60m
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qa-logs
+          path: qa-logs
+          retention-days: 30
+          if-no-files-found: warn
+
+  report:
+    name: QA test report
+    needs: [setup, ci, publish, functional-tests, e2e-tests, collect-logs]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Download the unit test results
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: unit-*
+          path: report
+
+      - name: Download the QA test reports
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: "{functional-report,e2e-report,qa-logs}"
+          path: report
+
+      - name: Build the report
+        id: build
+        env:
+          ENVIRONMENT: qa
+          COMMIT_SHA: ${{ needs.setup.outputs.commit_sha }}
+          IMAGE_TAG: ${{ needs.setup.outputs.image_tag }}
+          API_URL: ${{ needs.functional-tests.outputs.api_url }}
+          WEB_URL: ${{ needs.functional-tests.outputs.web_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          mkdir -p report
+          python3 .github/scripts/build_test_report.py report
+          echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qa-test-report-${{ steps.build.outputs.date }}-${{ github.run_number }}
+          path: report
+          retention-days: 30

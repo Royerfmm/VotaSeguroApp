@@ -39,3 +39,11 @@ local.properties
 !*.tfvars.example
 tfplan
 crash.log
+
+# Test reports generated locally or in CI
+web/coverage/
+web/reports/
+tests/**/node_modules/
+tests/**/reports/
+tests/e2e/test-results/
+tests/e2e/playwright-report/

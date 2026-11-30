@@ -74,6 +74,8 @@ module "secrets" {
   name_prefix          = local.name_prefix
   databases            = var.databases
   recovery_window_days = var.secret_recovery_days
+
+  create_qa_automation_account = var.qa_automation_account
 }
 
 module "web" {
@@ -158,12 +160,14 @@ module "api_gateway" {
 # Values the GitHub Actions pipeline reads with `aws ssm get-parameter` (no need to read the Terraform state).
 # ---------------------------------------------------------------------------------------------------------
 locals {
+  # config-bucket: the pipeline leaves the logs of the test runs there.
   pipeline_parameters = {
-    "api-url"      = module.api_gateway.api_url
-    "web-url"      = module.web.website_url
-    "web-bucket"   = module.web.bucket_name
-    "ecr-registry" = module.ecr.registry
-    "app-asg"      = module.app.asg_name
+    "api-url"       = module.api_gateway.api_url
+    "web-url"       = module.web.website_url
+    "web-bucket"    = module.web.bucket_name
+    "ecr-registry"  = module.ecr.registry
+    "app-asg"       = module.app.asg_name
+    "config-bucket" = module.config.bucket_name
   }
 }
 

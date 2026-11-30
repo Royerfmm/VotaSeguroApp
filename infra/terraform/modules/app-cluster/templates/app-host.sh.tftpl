@@ -41,6 +41,12 @@ AUTH_DB="$(secret auth/database)"
 VOTER_DB="$(secret voter-registry/database)"
 DISTRICT_DB="$(secret voting-district/database)"
 RABBITMQ="$(secret rabbitmq/credentials)"
+# Only QA has the account of the automated tests; elsewhere both values stay empty and no account is created.
+QA_AUTOMATION_PASSWORD="$(secret auth/qa-automation-password 2>/dev/null || true)"
+QA_AUTOMATION_USERNAME=""
+if [ -n "$QA_AUTOMATION_PASSWORD" ]; then
+  QA_AUTOMATION_USERNAME="qa-automation"
+fi
 
 umask 077
 cat > "$DIR/.env" <<ENV
@@ -51,6 +57,8 @@ WEB_URL=${web_url}
 TRACING_SAMPLING_PROBABILITY=${tracing_sampling_probability}
 AUTH_JWT_SECRET=$(secret auth/jwt-secret)
 ADMIN_PASSWORD=$(secret auth/admin-password)
+QA_AUTOMATION_USERNAME=$QA_AUTOMATION_USERNAME
+QA_AUTOMATION_PASSWORD=$QA_AUTOMATION_PASSWORD
 AUTH_DB_NAME=$(echo "$AUTH_DB" | jq -r .database)
 AUTH_DB_USER=$(echo "$AUTH_DB" | jq -r .username)
 AUTH_DB_PASSWORD=$(echo "$AUTH_DB" | jq -r .password)

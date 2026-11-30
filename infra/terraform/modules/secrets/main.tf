@@ -46,6 +46,36 @@ resource "aws_secretsmanager_secret_version" "admin" {
   secret_string = random_password.admin.result
 }
 
+# Password of the account the automated tests of the pipeline sign in with (user "qa-automation"). Only QA
+# creates it; without this secret the hosts leave the account out.
+resource "random_password" "qa_automation" {
+  count = var.create_qa_automation_account ? 1 : 0
+
+  length           = 24
+  special          = true
+  override_special = "-_*!"
+  min_upper        = 2
+  min_lower        = 2
+  min_numeric      = 2
+}
+
+resource "aws_secretsmanager_secret" "qa_automation" {
+  count = var.create_qa_automation_account ? 1 : 0
+
+  name                    = "${var.name_prefix}/auth/qa-automation-password"
+  description             = "Password of the administrator account used by the automated QA tests (user qa-automation)"
+  recovery_window_in_days = var.recovery_window_days
+
+  tags = merge(local.tags, { Service = "auth" })
+}
+
+resource "aws_secretsmanager_secret_version" "qa_automation" {
+  count = var.create_qa_automation_account ? 1 : 0
+
+  secret_id     = aws_secretsmanager_secret.qa_automation[0].id
+  secret_string = random_password.qa_automation[0].result
+}
+
 # One secret per microservice database (the databases run as containers on the data host).
 resource "random_password" "database" {
   for_each = var.databases
