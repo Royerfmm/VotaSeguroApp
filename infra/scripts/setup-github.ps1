@@ -36,9 +36,10 @@ function Invoke-GitHubApi([string]$Method, [string]$Path, [object]$Body) {
 Invoke-GitHubApi PUT "repos/$Repository/collaborators/$ReleaseReviewer" @{ permission = "push" }
 Write-Host "Invitation sent to $ReleaseReviewer (it must be accepted)."
 
-# 2. develop branch from main, if it does not exist yet.
-gh api "repos/$Repository/branches/develop" 2>$null | Out-Null
-if ($LASTEXITCODE -ne 0) {
+# 2. develop branch from main, if it does not exist yet. The branch list is read instead of asking for develop
+# directly, because a 404 from gh stops Windows PowerShell 5.1 when ErrorActionPreference is Stop.
+$branches = gh api "repos/$Repository/branches" --paginate --jq ".[].name"
+if (-not ($branches -contains "develop")) {
     $mainSha = gh api "repos/$Repository/git/ref/heads/main" --jq ".object.sha"
     Invoke-GitHubApi POST "repos/$Repository/git/refs" @{ ref = "refs/heads/develop"; sha = $mainSha }
     Write-Host "Branch develop created."
@@ -75,7 +76,9 @@ Write-Host "Branch main protected."
 # 5. Administrator IPs, stored as a secret: the repository is public and secrets are masked in the logs.
 $cidrs = ConvertTo-Json @($AdminCidrs) -Compress
 foreach ($environment in "qa", "production") {
-    gh secret set ADMIN_CIDRS --env $environment --repo $Repository --body $cidrs
+    # Sent through stdin: Windows PowerShell 5.1 drops the double quotes of the JSON in a command argument.
+    $cidrs | gh secret set ADMIN_CIDRS --env $environment --repo $Repository
+    if ($LASTEXITCODE -ne 0) { throw "Could not set the secret ADMIN_CIDRS in $environment" }
 }
 
 Write-Host "Done. Now load the lab credentials with set-github-aws-credentials.ps1 (qa and prod)."
