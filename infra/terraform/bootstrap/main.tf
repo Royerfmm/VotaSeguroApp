@@ -9,18 +9,18 @@ locals {
   bucket_name = "votaseguro-${var.environment}-tfstate-${data.aws_caller_identity.current.account_id}"
 }
 
-resource "aws_s3_bucket" "state" {
-  bucket = local.bucket_name
+# Created with the AWS CLI (see modules/s3-bucket). The state is the only record of what Terraform manages, so
+# the bucket is never deleted by Terraform, not even with terraform destroy.
+module "bucket" {
+  source = "../modules/s3-bucket"
 
-  # The state is the only record of what Terraform manages: it must not be deleted by accident.
-  lifecycle {
-    prevent_destroy = true
-  }
+  name          = local.bucket_name
+  force_destroy = false
 }
 
 # Keeps every previous state version, so a broken apply can be rolled back.
 resource "aws_s3_bucket_versioning" "state" {
-  bucket = aws_s3_bucket.state.id
+  bucket = module.bucket.name
 
   versioning_configuration {
     status = "Enabled"
@@ -29,7 +29,7 @@ resource "aws_s3_bucket_versioning" "state" {
 
 # The state holds generated passwords: it is encrypted at rest.
 resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
-  bucket = aws_s3_bucket.state.id
+  bucket = module.bucket.name
 
   rule {
     apply_server_side_encryption_by_default {
@@ -39,7 +39,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
 }
 
 resource "aws_s3_bucket_public_access_block" "state" {
-  bucket = aws_s3_bucket.state.id
+  bucket = module.bucket.name
 
   block_public_acls       = true
   block_public_policy     = true
@@ -48,7 +48,7 @@ resource "aws_s3_bucket_public_access_block" "state" {
 }
 
 resource "aws_s3_bucket_ownership_controls" "state" {
-  bucket = aws_s3_bucket.state.id
+  bucket = module.bucket.name
 
   rule {
     object_ownership = "BucketOwnerEnforced"
@@ -57,7 +57,7 @@ resource "aws_s3_bucket_ownership_controls" "state" {
 
 # Old state versions are kept for 90 days only, to limit storage costs.
 resource "aws_s3_bucket_lifecycle_configuration" "state" {
-  bucket = aws_s3_bucket.state.id
+  bucket = module.bucket.name
 
   rule {
     id     = "expire-old-state-versions"
@@ -73,7 +73,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "state" {
 
 # Rejects any request that does not use TLS.
 resource "aws_s3_bucket_policy" "state" {
-  bucket = aws_s3_bucket.state.id
+  bucket = module.bucket.name
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -83,7 +83,7 @@ resource "aws_s3_bucket_policy" "state" {
         Effect    = "Deny"
         Principal = "*"
         Action    = "s3:*"
-        Resource  = [aws_s3_bucket.state.arn, "${aws_s3_bucket.state.arn}/*"]
+        Resource  = [module.bucket.arn, "${module.bucket.arn}/*"]
         Condition = {
           Bool = { "aws:SecureTransport" = "false" }
         }

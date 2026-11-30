@@ -6,7 +6,7 @@ own AWS account.
 | Folder           | Content                                                                 |
 |------------------|-------------------------------------------------------------------------|
 | `bootstrap/`     | S3 bucket for the remote state                                          |
-| `modules/`       | network, bastion, data-host, app-cluster, load-balancer, api-gateway, ecr, secrets, config-bucket, web-hosting, platform |
+| `modules/`       | network, bastion, data-host, app-cluster, load-balancer, api-gateway, ecr, secrets, config-bucket, web-hosting, s3-bucket, platform |
 | `environments/`  | `qa` and `prod` root configurations                                     |
 
 Each environment: VPC over two availability zones, a data host that runs the databases and RabbitMQ with Docker
