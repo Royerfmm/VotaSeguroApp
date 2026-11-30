@@ -10,7 +10,8 @@ echo '{"log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "3
 dnf install -y docker jq
 systemctl enable --now docker
 mkdir -p /usr/libexec/docker/cli-plugins
-curl -fsSL -o /usr/libexec/docker/cli-plugins/docker-compose \
+# Retries while the NAT finishes starting (both can boot at the same time).
+curl -fsSL --retry 20 --retry-delay 15 --retry-all-errors -o /usr/libexec/docker/cli-plugins/docker-compose \
   "https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-linux-x86_64"
 chmod +x /usr/libexec/docker/cli-plugins/docker-compose
 

@@ -32,7 +32,7 @@ variable "nat_mode" {
 variable "nat_instance_type" {
   description = "Instance type of the NAT instance."
   type        = string
-  default     = "t3.nano"
+  default     = "t3.micro"
 }
 
 variable "ami_id" {
