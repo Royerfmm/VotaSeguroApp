@@ -107,6 +107,10 @@ jobs:
           echo "Image tag ${TAG} published; the hosts pick it up within two minutes."
           bash .github/scripts/replace-outdated-hosts.sh "${APP_ASG}"
 
+      # PROD only: turns on the load balancer health checks of the Auto Scaling Group once every host is healthy.
+      - name: Resume health checks
+        run: bash .github/scripts/resume-health-checks.sh "${APP_ASG}"
+
       # Checks that the environment was created and wired correctly: web app online and API reachable.
       - name: Smoke tests
         run: bash .github/scripts/smoke-test.sh "$API_URL" "$WEB_URL"

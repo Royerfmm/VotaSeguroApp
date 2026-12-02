@@ -60,7 +60,7 @@ resource "aws_lb_target_group" "gateway" {
     interval            = 15
     timeout             = 5
     healthy_threshold   = 2
-    unhealthy_threshold = 3
+    unhealthy_threshold = var.unhealthy_threshold
   }
 
   tags = merge(local.tags, { Name = "${var.name_prefix}-gateway-tg", Service = "api-gateway" })

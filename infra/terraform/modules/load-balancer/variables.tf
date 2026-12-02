@@ -22,6 +22,12 @@ variable "health_check_path" {
   default     = "/actuator/health/readiness"
 }
 
+variable "unhealthy_threshold" {
+  description = "Failed checks in a row (every 15 seconds) before a host leaves the load balancer. With Auto Scaling Group health checks on the load balancer, the host is also replaced, so it must cover a container restart during a deployment."
+  type        = number
+  default     = 3
+}
+
 variable "tags" {
   type    = map(string)
   default = {}

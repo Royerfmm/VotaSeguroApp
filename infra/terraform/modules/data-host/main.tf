@@ -86,6 +86,14 @@ resource "aws_instance" "data" {
   vpc_security_group_ids = [aws_security_group.data.id]
   iam_instance_profile   = var.instance_profile_name
 
+  # PROD: the instance cannot be terminated from the console, the API or Terraform until this is turned off.
+  disable_api_termination = var.termination_protection
+
+  # Moves the instance to healthy hardware if AWS detects a host failure (same id, IP and data volume).
+  maintenance_options {
+    auto_recovery = "default"
+  }
+
   metadata_options {
     http_tokens = "required"
   }
@@ -103,6 +111,7 @@ resource "aws_instance" "data" {
     config_bucket   = var.config_bucket
     compose_version = var.compose_version
     data_volume_id  = aws_ebs_volume.data.id
+    backup_bucket   = var.backup_bucket
   })
 
   # The first boot script only runs once: a change replaces the instance (the data stays on the EBS volume).

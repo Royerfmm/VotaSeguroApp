@@ -114,12 +114,21 @@ resource "aws_autoscaling_group" "app" {
   desired_capacity          = var.desired_capacity
   max_size                  = var.max_size
   target_group_arns         = var.target_group_arns
-  health_check_type         = "EC2"
-  health_check_grace_period = 300
+  health_check_type         = var.health_check_type
+  health_check_grace_period = var.health_check_grace_period
+
+  # With load balancer health checks, a new group starts with them suspended: before the first deployment the
+  # hosts run no containers and would be replaced again and again. The pipeline resumes them once the hosts are
+  # healthy (.github/scripts/resume-health-checks.sh); stop-env.ps1 and start-env.ps1 handle them afterwards.
+  suspended_processes = var.health_check_type == "ELB" ? ["HealthCheck", "ReplaceUnhealthy"] : []
 
   launch_template {
     id      = aws_launch_template.app.id
     version = aws_launch_template.app.latest_version
+  }
+
+  lifecycle {
+    ignore_changes = [suspended_processes]
   }
 
   dynamic "tag" {
