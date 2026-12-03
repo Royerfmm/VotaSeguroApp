@@ -1,6 +1,7 @@
 #!/bin/bash
-# First boot of an application host: installs Docker and Docker Compose and the start script as a service,
-# so the microservices start again after every stop and start of the instance.
+# First boot of an application host: installs Docker and Docker Compose, the start script as a service (so the
+# microservices start again after every stop and start of the instance) and a timer that checks the image tag
+# every minute, so a deployment only has to change the tag in SSM.
 # Configuration version: ${config_version}
 set -euo pipefail
 
@@ -9,7 +10,8 @@ echo '{"log-driver": "json-file", "log-opts": {"max-size": "20m", "max-file": "3
 dnf install -y docker jq
 systemctl enable --now docker
 mkdir -p /usr/libexec/docker/cli-plugins
-curl -fsSL -o /usr/libexec/docker/cli-plugins/docker-compose \
+# Retries while the NAT finishes starting (both can boot at the same time).
+curl -fsSL --retry 20 --retry-delay 15 --retry-all-errors -o /usr/libexec/docker/cli-plugins/docker-compose \
   "https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-linux-x86_64"
 chmod +x /usr/libexec/docker/cli-plugins/docker-compose
 
@@ -39,6 +41,12 @@ AUTH_DB="$(secret auth/database)"
 VOTER_DB="$(secret voter-registry/database)"
 DISTRICT_DB="$(secret voting-district/database)"
 RABBITMQ="$(secret rabbitmq/credentials)"
+# Only QA has the account of the automated tests; elsewhere both values stay empty and no account is created.
+QA_AUTOMATION_PASSWORD="$(secret auth/qa-automation-password 2>/dev/null || true)"
+QA_AUTOMATION_USERNAME=""
+if [ -n "$QA_AUTOMATION_PASSWORD" ]; then
+  QA_AUTOMATION_USERNAME="qa-automation"
+fi
 
 umask 077
 cat > "$DIR/.env" <<ENV
@@ -49,6 +57,8 @@ WEB_URL=${web_url}
 TRACING_SAMPLING_PROBABILITY=${tracing_sampling_probability}
 AUTH_JWT_SECRET=$(secret auth/jwt-secret)
 ADMIN_PASSWORD=$(secret auth/admin-password)
+QA_AUTOMATION_USERNAME=$QA_AUTOMATION_USERNAME
+QA_AUTOMATION_PASSWORD=$QA_AUTOMATION_PASSWORD
 AUTH_DB_NAME=$(echo "$AUTH_DB" | jq -r .database)
 AUTH_DB_USER=$(echo "$AUTH_DB" | jq -r .username)
 AUTH_DB_PASSWORD=$(echo "$AUTH_DB" | jq -r .password)
@@ -66,8 +76,46 @@ aws ecr get-login-password --region "$REGION" | docker login --username AWS --pa
 cd "$DIR"
 docker compose pull --quiet
 docker compose up -d --remove-orphans
+echo "$IMAGE_TAG" > "$DIR/.image-tag"
 SCRIPT
 chmod 700 /usr/local/bin/votaseguro-start
+
+# Update check: restarts the service when the pipeline publishes a new image tag.
+cat > /usr/local/bin/votaseguro-update <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+WANTED="$(aws ssm get-parameter --region "${region}" --name "${image_tag_parameter}" --query Parameter.Value --output text)"
+RUNNING="$(cat /opt/votaseguro/app/.image-tag 2>/dev/null || echo none)"
+if [ "$WANTED" != "none" ] && [ "$WANTED" != "$RUNNING" ]; then
+  echo "New version $WANTED (running $RUNNING)"
+  systemctl restart votaseguro.service
+fi
+SCRIPT
+chmod 700 /usr/local/bin/votaseguro-update
+
+cat > /etc/systemd/system/votaseguro-update.service <<'UNIT'
+[Unit]
+Description=VotaSeguro image tag check
+After=votaseguro.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/votaseguro-update
+UNIT
+
+# The random delay keeps the hosts from restarting all at the same moment.
+cat > /etc/systemd/system/votaseguro-update.timer <<'UNIT'
+[Unit]
+Description=Checks the VotaSeguro image tag every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+RandomizedDelaySec=45
+
+[Install]
+WantedBy=timers.target
+UNIT
 
 cat > /etc/systemd/system/votaseguro.service <<'UNIT'
 [Unit]
@@ -89,3 +137,4 @@ UNIT
 
 systemctl daemon-reload
 systemctl enable --now votaseguro.service
+systemctl enable --now votaseguro-update.timer

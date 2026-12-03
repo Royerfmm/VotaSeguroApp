@@ -34,6 +34,23 @@ variable "max_size" {
   type = number
 }
 
+variable "health_check_type" {
+  description = "EC2: a host is replaced only when the instance fails. ELB: it is also replaced when the load balancer sees the API gateway unhealthy (the microservices stopped answering)."
+  type        = string
+  default     = "EC2"
+
+  validation {
+    condition     = contains(["EC2", "ELB"], var.health_check_type)
+    error_message = "health_check_type must be EC2 or ELB."
+  }
+}
+
+variable "health_check_grace_period" {
+  description = "Seconds a new host has to start Docker and the microservices before its health counts."
+  type        = number
+  default     = 300
+}
+
 variable "cpu_target" {
   description = "Average CPU (percent) the Auto Scaling Group keeps by adding or removing hosts."
   type        = number
@@ -76,7 +93,7 @@ variable "config_bucket" {
 }
 
 variable "config_version" {
-  description = "Changes when a configuration file changes; a new value replaces the hosts one by one."
+  description = "Changes when a configuration file changes; the new launch template version makes the pipeline replace the hosts one by one."
   type        = string
 }
 

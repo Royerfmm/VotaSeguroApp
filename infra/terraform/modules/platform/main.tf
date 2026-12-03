@@ -74,6 +74,8 @@ module "secrets" {
   name_prefix          = local.name_prefix
   databases            = var.databases
   recovery_window_days = var.secret_recovery_days
+
+  create_qa_automation_account = var.qa_automation_account
 }
 
 module "web" {
@@ -89,6 +91,8 @@ module "load_balancer" {
   vpc_id      = module.network.vpc_id
   subnet_ids  = module.network.app_subnet_ids
   target_port = 8080
+
+  unhealthy_threshold = var.sizing.app_unhealthy_threshold
 }
 
 module "data_host" {
@@ -106,6 +110,8 @@ module "data_host" {
   bastion_security_group_id = module.bastion.security_group_id
   config_bucket             = module.config.bucket_name
   compose_version           = var.compose_version
+  termination_protection    = var.safeguards.data_host_termination_protection
+  backup_bucket             = local.backups_enabled ? module.backups[0].name : ""
 
   # The NAT, the secrets and the Compose files must exist before the host boots.
   depends_on = [module.network, module.secrets, module.config]
@@ -122,6 +128,9 @@ module "app" {
   min_size                  = var.sizing.app_min_size
   desired_capacity          = var.sizing.app_desired_capacity
   max_size                  = var.sizing.app_max_size
+  cpu_target                = var.sizing.app_cpu_target
+  health_check_type         = var.sizing.app_health_check_type
+  health_check_grace_period = var.sizing.app_health_check_grace_period
   key_name                  = var.key_name
   instance_profile_name     = data.aws_iam_instance_profile.lab.name
   alb_security_group_id     = module.load_balancer.security_group_id
@@ -158,12 +167,14 @@ module "api_gateway" {
 # Values the GitHub Actions pipeline reads with `aws ssm get-parameter` (no need to read the Terraform state).
 # ---------------------------------------------------------------------------------------------------------
 locals {
+  # config-bucket: the pipeline leaves the logs of the test runs there.
   pipeline_parameters = {
-    "api-url"      = module.api_gateway.api_url
-    "web-url"      = module.web.website_url
-    "web-bucket"   = module.web.bucket_name
-    "ecr-registry" = module.ecr.registry
-    "app-asg"      = module.app.asg_name
+    "api-url"       = module.api_gateway.api_url
+    "web-url"       = module.web.website_url
+    "web-bucket"    = module.web.bucket_name
+    "ecr-registry"  = module.ecr.registry
+    "app-asg"       = module.app.asg_name
+    "config-bucket" = module.config.bucket_name
   }
 }
 

@@ -1,7 +1,9 @@
 # Application hosts: EC2 instances in an Auto Scaling Group over both app subnets. Each host runs the
 # microservices with Docker Compose and registers in the load balancer on the api-gateway port. The hosts keep
-# no data, so the group can add, remove or replace them at any time. A deployment changes the image tag in SSM
-# and starts an instance refresh: new hosts boot with the new images and replace the old ones.
+# no data, so the group can add, remove or replace them at any time. A deployment changes the image tag in SSM;
+# each host checks it every minute and restarts its containers with the new images. AWS Academy does not allow
+# instance refreshes: when the launch template changes, the pipeline replaces the old hosts one at a time
+# (.github/scripts/replace-outdated-hosts.sh).
 
 data "aws_region" "current" {}
 
@@ -112,24 +114,21 @@ resource "aws_autoscaling_group" "app" {
   desired_capacity          = var.desired_capacity
   max_size                  = var.max_size
   target_group_arns         = var.target_group_arns
-  health_check_type         = "EC2"
-  health_check_grace_period = 300
+  health_check_type         = var.health_check_type
+  health_check_grace_period = var.health_check_grace_period
+
+  # With load balancer health checks, a new group starts with them suspended: before the first deployment the
+  # hosts run no containers and would be replaced again and again. The pipeline resumes them once the hosts are
+  # healthy (.github/scripts/resume-health-checks.sh); stop-env.ps1 and start-env.ps1 handle them afterwards.
+  suspended_processes = var.health_check_type == "ELB" ? ["HealthCheck", "ReplaceUnhealthy"] : []
 
   launch_template {
     id      = aws_launch_template.app.id
     version = aws_launch_template.app.latest_version
   }
 
-  # A new launch template version (new configuration) replaces the hosts: a new one starts before an old one
-  # stops, so the API keeps answering.
-  instance_refresh {
-    strategy = "Rolling"
-
-    preferences {
-      min_healthy_percentage = 100
-      max_healthy_percentage = 200
-      instance_warmup        = 240
-    }
+  lifecycle {
+    ignore_changes = [suspended_processes]
   }
 
   dynamic "tag" {

@@ -1,0 +1,101 @@
+# Load test of QA, started by hand (Actions > Load test QA > Run workflow). Runs k6 against the API Gateway of QA
+# with the qa-automation account and keeps the k6 report, its numbers and the logs of the microservices as the
+# artifact qa-load-report-<date>-<run>. It never runs on its own, so it does not spend the lab budget on every push.
+name: Load test QA
+
+on:
+  workflow_dispatch:
+    inputs:
+      rate:
+        description: "Requests per second at the plateau (the gateway allows 10 per second; above that it answers 429)"
+        default: "8"
+        required: true
+      duration:
+        description: "Length of the plateau, for example 2m or 5m (1 minute ramp-up and 30 s ramp-down are added)"
+        default: "2m"
+        required: true
+      p95_ms:
+        description: "Limit for the 95th percentile of the response time, in milliseconds"
+        default: "800"
+        required: true
+
+permissions:
+  contents: read
+
+# Never at the same time as a QA deployment.
+concurrency:
+  group: deploy-qa
+  cancel-in-progress: false
+
+jobs:
+  load-test:
+    name: Load test
+    runs-on: ubuntu-latest
+    environment: qa
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Read QA values
+        run: bash .github/scripts/read-qa-values.sh qa
+
+      - name: Run k6
+        id: k6
+        env:
+          RATE: ${{ inputs.rate }}
+          DURATION: ${{ inputs.duration }}
+          P95_MS: ${{ inputs.p95_ms }}
+        run: |
+          bash tests/wait-for-free-session.sh "$API_URL" DESKTOP
+          mkdir -p report/load-report
+          chmod 777 report/load-report
+          set +e
+          docker run --rm -u "$(id -u):$(id -g)" \
+            -v "$PWD/tests/load:/scripts:ro" -v "$PWD/report/load-report:/out" \
+            -e API_URL -e QA_TEST_USERNAME -e QA_TEST_PASSWORD -e RATE -e DURATION -e P95_MS \
+            -e K6_WEB_DASHBOARD=true -e K6_WEB_DASHBOARD_OPEN=false -e K6_WEB_DASHBOARD_EXPORT=/out/k6-report.html \
+            grafana/k6:1.8.3 run --summary-export /out/summary-k6.json /scripts/qa-load.js
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Summarize
+        if: ${{ !cancelled() }}
+        run: |
+          python3 .github/scripts/test_summary.py --name "api (${{ inputs.rate }} req/s, ${{ inputs.duration }})" \
+            --kind load --k6 report/load-report/summary-k6.json --out report/load-report/summary.json
+
+      - name: Download the container logs of the application hosts
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/collect-logs.sh "$APP_ASG" "$CONFIG_BUCKET" "${{ github.run_id }}" report/qa-logs 20m
+
+      - name: Build the report
+        id: build
+        if: ${{ !cancelled() }}
+        env:
+          ENVIRONMENT: qa
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          IMAGE_TAG="$(aws ssm get-parameter --name /votaseguro-qa/pipeline/image-tag --query Parameter.Value --output text || echo -)"
+          export IMAGE_TAG
+          python3 .github/scripts/build_test_report.py report
+          echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: qa-load-report-${{ steps.build.outputs.date }}-${{ github.run_number }}
+          path: report
+          retention-days: 30
+
+      # k6 exits with 99 when a threshold (errors or p95) is not met: the run turns red.
+      - name: Check the thresholds
+        if: ${{ steps.k6.outputs.exit_code != '0' }}
+        run: |
+          echo "::error::k6 finished with code ${{ steps.k6.outputs.exit_code }} (99 = a threshold was not met)."
+          exit 1

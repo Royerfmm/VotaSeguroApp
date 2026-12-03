@@ -1,0 +1,12 @@
+{
+  "name": "votaseguro-functional-tests",
+  "private": true,
+  "description": "API functional tests of VotaSeguro (Postman collection run with Newman)",
+  "scripts": {
+    "test": "bash run.sh"
+  },
+  "devDependencies": {
+    "newman": "6.2.3",
+    "newman-reporter-htmlextra": "1.23.1"
+  }
+}

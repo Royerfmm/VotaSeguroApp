@@ -11,6 +11,12 @@ variable "databases" {
   }))
 }
 
+variable "create_qa_automation_account" {
+  description = "Creates the password of the qa-automation account used by the automated tests (QA only)."
+  type        = bool
+  default     = false
+}
+
 variable "recovery_window_days" {
   description = "Days a deleted secret can still be restored (0 deletes it at once, handy to rebuild QA)."
   type        = number

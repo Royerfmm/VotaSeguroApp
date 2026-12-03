@@ -31,7 +31,8 @@ echo '{"data-root": "/var/lib/votaseguro-data/docker", "log-driver": "json-file"
 dnf install -y docker jq
 systemctl enable --now docker
 mkdir -p /usr/libexec/docker/cli-plugins
-curl -fsSL -o /usr/libexec/docker/cli-plugins/docker-compose \
+# Retries while the NAT finishes starting (both can boot at the same time).
+curl -fsSL --retry 20 --retry-delay 15 --retry-all-errors -o /usr/libexec/docker/cli-plugins/docker-compose \
   "https://github.com/docker/compose/releases/download/${compose_version}/docker-compose-linux-x86_64"
 chmod +x /usr/libexec/docker/cli-plugins/docker-compose
 
@@ -104,3 +105,64 @@ UNIT
 
 systemctl daemon-reload
 systemctl enable --now votaseguro.service
+%{ if backup_bucket != "" ~}
+
+# 4. Daily backups: dumps every database to the backup bucket (the bucket deletes old dumps by itself).
+#    Run one now: sudo systemctl start votaseguro-backup
+cat > /usr/local/bin/votaseguro-backup <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+cd /opt/votaseguro/data
+DEST="s3://${backup_bucket}/$(date -u +%Y-%m-%d)"
+SERVICES="auth-db voter-registry-db voting-district-db"
+
+# After a boot the databases may still be starting: wait until all of them are healthy.
+for _ in $(seq 1 30); do
+  HEALTHY=0
+  for service in $SERVICES; do
+    id="$(docker compose ps -q "$service")"
+    [ -n "$id" ] && [ "$(docker inspect -f '{{.State.Health.Status}}' "$id")" = "healthy" ] && HEALTHY=$((HEALTHY + 1))
+  done
+  [ "$HEALTHY" -eq 3 ] && break
+  sleep 20
+done
+
+dump() {
+  docker compose exec -T "$1" sh -c "$2" | gzip | aws s3 cp --region "${region}" --only-show-errors - "$DEST/$1.sql.gz"
+  echo "Backup of $1 saved in $DEST/$1.sql.gz"
+}
+
+dump auth-db 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists'
+dump voter-registry-db 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists'
+dump voting-district-db 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -u root --single-transaction --routines "$MYSQL_DATABASE"'
+SCRIPT
+chmod 700 /usr/local/bin/votaseguro-backup
+
+cat > /etc/systemd/system/votaseguro-backup.service <<'UNIT'
+[Unit]
+Description=VotaSeguro database backup
+After=votaseguro.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/votaseguro-backup
+UNIT
+
+# Every day at 08:00 UTC (03:00 in Ecuador). Persistent: if the instance was stopped at that time, the backup
+# runs when it starts again.
+cat > /etc/systemd/system/votaseguro-backup.timer <<'UNIT'
+[Unit]
+Description=Daily VotaSeguro database backup
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 UTC
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now votaseguro-backup.timer
+%{ endif ~}

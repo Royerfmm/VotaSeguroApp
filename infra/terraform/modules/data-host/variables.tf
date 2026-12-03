@@ -58,6 +58,18 @@ variable "compose_version" {
   type        = string
 }
 
+variable "termination_protection" {
+  description = "Protects the instance against termination (console, API and terraform destroy). Turn it off before a planned replacement."
+  type        = bool
+  default     = false
+}
+
+variable "backup_bucket" {
+  description = "Bucket for the daily database dumps. Empty: no backups."
+  type        = string
+  default     = ""
+}
+
 variable "tags" {
   type    = map(string)
   default = {}
