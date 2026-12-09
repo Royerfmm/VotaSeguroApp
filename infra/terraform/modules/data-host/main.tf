@@ -105,10 +105,13 @@ resource "aws_instance" "data" {
     data_volume_id  = aws_ebs_volume.data.id
   })
 
-  # The databases must not be replaced by an AMI update; configuration changes are applied by the start
-  # script on the next boot (see templates/data-host.sh.tftpl).
+  # The first boot script only runs once: a change replaces the instance (the data stays on the EBS volume).
+  # Changes of the Compose files are applied by the start script on the next boot.
+  user_data_replace_on_change = true
+
+  # The databases must not be replaced by an AMI update.
   lifecycle {
-    ignore_changes = [ami, user_data]
+    ignore_changes = [ami]
   }
 
   tags = merge(local.tags, { Name = "${var.name_prefix}-data-host", Role = "data-host" })

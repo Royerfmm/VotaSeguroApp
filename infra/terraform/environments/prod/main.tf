@@ -22,7 +22,7 @@ module "platform" {
 
   # 5 instances at the start (NAT, bastion, data host, 2 application hosts), 7 at most: the lab allows 9.
   sizing = {
-    nat_instance_type     = "t3.nano"
+    nat_instance_type     = "t3.micro"
     bastion_instance_type = "t3.micro"
     data_instance_type    = "t3.large"
     data_volume_size      = 30
