@@ -6,15 +6,17 @@ locals {
   tags = merge(var.tags, { Component = "configuration" })
 }
 
-resource "aws_s3_bucket" "config" {
-  bucket        = var.bucket_name
-  force_destroy = true
+# Created with the AWS CLI: see modules/s3-bucket.
+module "bucket" {
+  source = "../s3-bucket"
 
-  tags = local.tags
+  name          = var.bucket_name
+  force_destroy = true
+  tags          = local.tags
 }
 
 resource "aws_s3_bucket_public_access_block" "config" {
-  bucket = aws_s3_bucket.config.id
+  bucket = module.bucket.name
 
   block_public_acls       = true
   block_public_policy     = true
@@ -23,7 +25,7 @@ resource "aws_s3_bucket_public_access_block" "config" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "config" {
-  bucket = aws_s3_bucket.config.id
+  bucket = module.bucket.name
 
   rule {
     apply_server_side_encryption_by_default {
@@ -35,7 +37,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "config" {
 resource "aws_s3_object" "file" {
   for_each = var.files
 
-  bucket = aws_s3_bucket.config.id
+  bucket = module.bucket.name
   key    = each.key
   source = each.value
   etag   = filemd5(each.value)
