@@ -44,6 +44,11 @@ services:
       VOTASEGURO_SEED_USERS_0_PASSWORD: ${ADMIN_PASSWORD}
       VOTASEGURO_SEED_USERS_0_ROLES_0: ADMINISTRATOR
       VOTASEGURO_SEED_USERS_0_FULLNAME: Administrador
+      # Account of the automated tests: only QA sets these values; when they are empty it is not created.
+      VOTASEGURO_SEED_USERS_1_USERNAME: ${QA_AUTOMATION_USERNAME:-}
+      VOTASEGURO_SEED_USERS_1_PASSWORD: ${QA_AUTOMATION_PASSWORD:-}
+      VOTASEGURO_SEED_USERS_1_ROLES_0: ADMINISTRATOR
+      VOTASEGURO_SEED_USERS_1_FULLNAME: Pruebas automatizadas
 
   voter-registry:
     image: ${ECR_REGISTRY}/votaseguro/voter-registry:${IMAGE_TAG}

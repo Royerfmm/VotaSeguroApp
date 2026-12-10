@@ -80,6 +80,12 @@ variable "tracing_sampling_probability" {
   default     = "1.0"
 }
 
+variable "qa_automation_account" {
+  description = "Creates the administrator account the automated tests of the pipeline use (only for QA)."
+  type        = bool
+  default     = false
+}
+
 variable "secret_recovery_days" {
   type    = number
   default = 0

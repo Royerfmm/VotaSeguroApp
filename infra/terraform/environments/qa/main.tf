@@ -39,6 +39,9 @@ module "platform" {
     burst_limit = 100
   }
 
+  # Account of the automated tests (functional, E2E and load) that run after each deployment.
+  qa_automation_account = true
+
   # QA is rebuilt often: deleted secrets go away at once.
   secret_recovery_days = 0
   log_retention_days   = 7

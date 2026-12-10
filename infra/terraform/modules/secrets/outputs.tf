@@ -8,6 +8,7 @@ output "secret_arns" {
       admin    = aws_secretsmanager_secret.admin.arn
       smtp     = aws_secretsmanager_secret.smtp.arn
     },
+    { for secret in aws_secretsmanager_secret.qa_automation : "qa-automation" => secret.arn },
     { for name, secret in aws_secretsmanager_secret.database : "${name}-database" => secret.arn }
   )
 }
