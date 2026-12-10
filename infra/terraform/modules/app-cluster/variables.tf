@@ -76,7 +76,7 @@ variable "config_bucket" {
 }
 
 variable "config_version" {
-  description = "Changes when a configuration file changes; a new value replaces the hosts one by one."
+  description = "Changes when a configuration file changes; the new launch template version makes the pipeline replace the hosts one by one."
   type        = string
 }
 
