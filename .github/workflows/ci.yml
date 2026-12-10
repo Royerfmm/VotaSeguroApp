@@ -53,13 +53,25 @@ jobs:
           chmod +x mvnw
           ./mvnw -B -ntp verify
 
-      - name: Keep test reports
-        if: failure()
+      # Test results and coverage are kept on every run (passed or failed) for the QA report.
+      - name: Collect test results
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: |
+          OUT="test-output/${{ matrix.service }}"
+          mkdir -p "$OUT/junit" "$OUT/coverage"
+          cp services/${{ matrix.service }}/target/surefire-reports/*.xml "$OUT/junit/" 2>/dev/null || true
+          cp -r services/${{ matrix.service }}/target/site/jacoco/. "$OUT/coverage/" 2>/dev/null || true
+          python3 .github/scripts/test_summary.py --name "${{ matrix.service }}" --kind unit \
+            --junit "$OUT/junit/*.xml" --jacoco "$OUT/coverage/jacoco.xml" --out "$OUT/summary.json"
+
+      - name: Keep test results
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports-${{ matrix.service }}
-          path: services/${{ matrix.service }}/target/surefire-reports
-          retention-days: 7
+          name: unit-${{ matrix.service }}
+          path: test-output/${{ matrix.service }}
+          retention-days: 30
 
   web:
     name: Web app
@@ -77,8 +89,31 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - run: npm ci
-      - run: npm test
+
+      # Unit and component tests with coverage; the results go to web/reports and web/coverage.
+      - run: npm run test:ci
+
       - run: npm run build
+
+      # Test results and coverage are kept on every run (passed or failed) for the QA report.
+      - name: Collect test results
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: |
+          OUT="test-output/web"
+          mkdir -p "$OUT/junit" "$OUT/coverage"
+          cp web/reports/*.xml "$OUT/junit/" 2>/dev/null || true
+          cp -r web/coverage/. "$OUT/coverage/" 2>/dev/null || true
+          python3 .github/scripts/test_summary.py --name "web" --kind unit \
+            --junit "$OUT/junit/*.xml" --vitest-coverage "$OUT/coverage/coverage-summary.json" --out "$OUT/summary.json"
+
+      - name: Keep test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-web
+          path: test-output/web
+          retention-days: 30
 
   desktop:
     name: Desktop app
@@ -101,6 +136,26 @@ jobs:
           chmod +x mvnw
           ./mvnw -B -ntp verify
 
+      # Test results and coverage are kept on every run (passed or failed) for the QA report.
+      - name: Collect test results
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: |
+          OUT="test-output/desktop"
+          mkdir -p "$OUT/junit" "$OUT/coverage"
+          cp desktop/target/surefire-reports/*.xml "$OUT/junit/" 2>/dev/null || true
+          cp -r desktop/target/site/jacoco/. "$OUT/coverage/" 2>/dev/null || true
+          python3 .github/scripts/test_summary.py --name "desktop" --kind unit \
+            --junit "$OUT/junit/*.xml" --jacoco "$OUT/coverage/jacoco.xml" --out "$OUT/summary.json"
+
+      - name: Keep test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-desktop
+          path: test-output/desktop
+          retention-days: 30
+
   mobile-core:
     name: Mobile core
     runs-on: ubuntu-latest
@@ -122,6 +177,26 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :core:test
+
+      # Test results and coverage are kept on every run (passed or failed) for the QA report.
+      - name: Collect test results
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: |
+          OUT="test-output/mobile-core"
+          mkdir -p "$OUT/junit" "$OUT/coverage"
+          cp mobile/core/build/test-results/test/*.xml "$OUT/junit/" 2>/dev/null || true
+          cp -r mobile/core/build/reports/jacoco/test/. "$OUT/coverage/" 2>/dev/null || true
+          python3 .github/scripts/test_summary.py --name "mobile-core" --kind unit \
+            --junit "$OUT/junit/*.xml" --jacoco "$OUT/coverage/jacocoTestReport.xml" --out "$OUT/summary.json"
+
+      - name: Keep test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-mobile-core
+          path: test-output/mobile-core
+          retention-days: 30
 
   terraform:
     name: Terraform format and validation

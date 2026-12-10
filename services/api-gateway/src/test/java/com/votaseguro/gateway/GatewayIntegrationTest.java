@@ -169,8 +169,9 @@ class GatewayIntegrationTest {
     @Test
     @Order(Integer.MAX_VALUE)
     void tooManyLoginAttemptsAreLimited() throws Exception {
+        // The limit is 3 per one-minute window. Eight attempts reach it even when the window changes in the middle.
         int last = 0;
-        for (int attempt = 0; attempt < 4; attempt++) {
+        for (int attempt = 0; attempt < 8 && last != 429; attempt++) {
             last = send(HttpRequest.newBuilder(url("/v1/auth/login"))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString("{}"))).statusCode();
