@@ -1,5 +1,5 @@
 output "bucket_name" {
-  value = aws_s3_bucket.config.bucket
+  value = module.bucket.name
 }
 
 output "files_version" {

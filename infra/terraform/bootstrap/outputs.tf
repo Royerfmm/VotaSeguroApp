@@ -1,6 +1,6 @@
 output "state_bucket" {
   description = "Name of the state bucket, used by terraform init -backend-config=\"bucket=...\"."
-  value       = aws_s3_bucket.state.bucket
+  value       = module.bucket.name
 }
 
 output "account_id" {

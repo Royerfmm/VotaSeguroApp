@@ -5,15 +5,17 @@ locals {
   tags = merge(var.tags, { Component = "web-hosting", Service = "web" })
 }
 
-resource "aws_s3_bucket" "web" {
-  bucket        = var.bucket_name
-  force_destroy = var.force_destroy
+# Created with the AWS CLI: see modules/s3-bucket.
+module "bucket" {
+  source = "../s3-bucket"
 
-  tags = local.tags
+  name          = var.bucket_name
+  force_destroy = var.force_destroy
+  tags          = local.tags
 }
 
 resource "aws_s3_bucket_ownership_controls" "web" {
-  bucket = aws_s3_bucket.web.id
+  bucket = module.bucket.name
 
   rule {
     object_ownership = "BucketOwnerEnforced"
@@ -22,7 +24,7 @@ resource "aws_s3_bucket_ownership_controls" "web" {
 
 # The site is public: only the bucket policy may grant access, never object ACLs.
 resource "aws_s3_bucket_public_access_block" "web" {
-  bucket = aws_s3_bucket.web.id
+  bucket = module.bucket.name
 
   block_public_acls       = true
   ignore_public_acls      = true
@@ -31,7 +33,7 @@ resource "aws_s3_bucket_public_access_block" "web" {
 }
 
 resource "aws_s3_bucket_website_configuration" "web" {
-  bucket = aws_s3_bucket.web.id
+  bucket = module.bucket.name
 
   index_document {
     suffix = "index.html"
@@ -44,7 +46,7 @@ resource "aws_s3_bucket_website_configuration" "web" {
 }
 
 resource "aws_s3_bucket_policy" "public_read" {
-  bucket = aws_s3_bucket.web.id
+  bucket = module.bucket.name
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -54,7 +56,7 @@ resource "aws_s3_bucket_policy" "public_read" {
         Effect    = "Allow"
         Principal = "*"
         Action    = "s3:GetObject"
-        Resource  = "${aws_s3_bucket.web.arn}/*"
+        Resource  = "${module.bucket.arn}/*"
       }
     ]
   })
