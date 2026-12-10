@@ -162,6 +162,8 @@ resource "aws_instance" "nat" {
   }
 
   user_data = file("${path.module}/nat-instance.sh")
+  # The script only runs on the first boot: a change replaces the instance.
+  user_data_replace_on_change = true
 
   tags = merge(local.tags, { Name = "${var.name_prefix}-nat", Role = "nat" })
 }
