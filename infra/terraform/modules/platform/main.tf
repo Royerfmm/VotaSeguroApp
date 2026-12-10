@@ -74,6 +74,8 @@ module "secrets" {
   name_prefix          = local.name_prefix
   databases            = var.databases
   recovery_window_days = var.secret_recovery_days
+
+  create_qa_automation_account = var.qa_automation_account
 }
 
 module "web" {
