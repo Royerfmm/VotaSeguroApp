@@ -35,9 +35,6 @@ module "network" {
   name_prefix        = local.name_prefix
   vpc_cidr           = var.vpc_cidr
   availability_zones = var.availability_zones
-  nat_mode           = var.nat_mode
-  nat_instance_type  = var.sizing.nat_instance_type
-  ami_id             = local.ami_id
 }
 
 module "bastion" {

@@ -11,11 +11,6 @@ variable "availability_zones" {
   type = list(string)
 }
 
-variable "nat_mode" {
-  description = "instance (NAT instance, low cost) or gateway (managed NAT Gateway)."
-  type        = string
-}
-
 variable "key_name" {
   description = "EC2 key pair (vockey in AWS Academy)."
   type        = string
@@ -50,7 +45,6 @@ variable "sizing" {
   description = "Instance types and host counts of the environment."
   type = object({
     bastion_instance_type = string
-    nat_instance_type     = string
     data_instance_type    = string
     data_volume_size      = number
     app_instance_type     = string

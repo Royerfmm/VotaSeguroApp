@@ -33,8 +33,3 @@ variable "instance_profile_name" {
   default     = "LabInstanceProfile"
 }
 
-variable "nat_mode" {
-  description = "instance (NAT instance, about 4 USD per month) or gateway (NAT Gateway, about 33 USD per month)."
-  type        = string
-  default     = "instance"
-}

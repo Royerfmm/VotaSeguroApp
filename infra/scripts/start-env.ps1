@@ -3,7 +3,7 @@
   Starts again the EC2 instances of one environment stopped with stop-env.ps1.
 
 .DESCRIPTION
-  Starts the NAT, bastion and data host first, then the application hosts, and finally resumes their Auto
+  Starts the bastion and data host first, then the application hosts, and finally resumes their Auto
   Scaling Group.
 
 .EXAMPLE
@@ -31,7 +31,7 @@ function Get-StoppedInstances([string[]]$Roles) {
     return $ids -split '\s+'
 }
 
-$core = Get-StoppedInstances @("nat", "bastion", "data-host")
+$core = Get-StoppedInstances @("bastion", "data-host")
 if ($core.Count -gt 0) {
     aws ec2 start-instances --region $Region --instance-ids $core | Out-Null
     aws ec2 wait instance-running --region $Region --instance-ids $core
