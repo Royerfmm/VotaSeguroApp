@@ -1,0 +1,112 @@
+spring:
+  threads:
+    virtual:
+      # Java 21 virtual threads: many concurrent requests without a large thread pool.
+      enabled: true
+  application:
+    name: election-service
+  datasource:
+    url: jdbc:postgresql://${ELECTION_DB_HOST:localhost}:${ELECTION_DB_PORT:5435}/${ELECTION_DB_NAME:election_db}
+    username: ${ELECTION_DB_USER:election_user}
+    password: ${ELECTION_DB_PASSWORD:election_pass}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${ELECTION_SERVICE_PORT:8084}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Only reachable inside the cluster network: the API gateway routes /v1/** and never /actuator/**.
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  health:
+    circuitbreakers:
+      enabled: true
+  tracing:
+    sampling:
+      # 1.0 records every request; lower it in PROD (for example 0.1).
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/logs
+  otlp:
+    metrics:
+      export:
+        url: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/metrics
+        step: 30s
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
+
+votaseguro:
+  jwt:
+    issuer: votaseguro-auth
+    # Required. Must be the same value used by the auth service.
+    secret: ${AUTH_JWT_SECRET:}
+  services:
+    # Direct calls inside the cluster network (not through the API gateway).
+    voting-district-url: ${VOTING_DISTRICT_SERVICE_URL:http://localhost:8083}
+    connect-timeout: 2s
+    read-timeout: 3s
+  election:
+    # Every election is one voting day with fixed hours (Ecuador time).
+    voting-day-start: ${ELECTION_VOTING_DAY_START:07:00}
+    voting-day-end: ${ELECTION_VOTING_DAY_END:17:00}
+    time-zone: ${ELECTION_TIME_ZONE:America/Guayaquil}
+    # How often elections are opened and closed on time.
+    scheduler-interval: ${ELECTION_SCHEDULER_INTERVAL:30s}
+
+logging:
+  pattern:
+    level: "%5p [txn:%X{transactionId:-}]"
+
+# Resilience for calls to the voting district service (faculty codes). The circuit opens when half of the last
+# 10 calls fail and is tried again after 15 s; a failed call is retried up to 3 times with exponential backoff
+# (500 ms, 1 s). Each call also has the HTTP timeouts of votaseguro.services (2 s to connect, 3 s to answer).
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 3
+    instances:
+      votingDistrict:
+        base-config: default
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+    instances:
+      votingDistrict:
+        base-config: default

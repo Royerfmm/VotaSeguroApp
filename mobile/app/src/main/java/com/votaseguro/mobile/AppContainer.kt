@@ -2,9 +2,11 @@ package com.votaseguro.mobile
 
 import android.os.Build
 import com.votaseguro.mobile.core.api.AuthApi
+import com.votaseguro.mobile.core.api.ElectionApi
 import com.votaseguro.mobile.core.api.HttpClient
 import com.votaseguro.mobile.core.api.VoterApi
 import com.votaseguro.mobile.core.service.AuthService
+import com.votaseguro.mobile.core.service.ElectionService
 import com.votaseguro.mobile.core.service.ProfileService
 import com.votaseguro.mobile.core.service.SessionKeeper
 import com.votaseguro.mobile.core.session.Session
@@ -31,6 +33,7 @@ class AppContainer {
 
     val authService = AuthService(authApi, session, deviceLabel = "${Build.MANUFACTURER} ${Build.MODEL}".take(100))
     val profileService = ProfileService(VoterApi(httpClient, BuildConfig.API_URL), session)
+    val electionService = ElectionService(ElectionApi(httpClient, BuildConfig.API_URL), session)
 
     /** Sends the heartbeat and renews the token while the voter is signed in. */
     val sessionKeeper = SessionKeeper(authApi, session, appScope)

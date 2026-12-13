@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { useAuth } from './auth/AuthContext.jsx';
 import { messages } from './i18n/messages.js';
+import CandidatesPage from './pages/CandidatesPage.jsx';
+import ElectionsPage from './pages/ElectionsPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import VoterDetailPage from './pages/VoterDetailPage.jsx';
 import VoterImportPage from './pages/VoterImportPage.jsx';
 import VotersPage from './pages/VotersPage.jsx';
 
 /**
- * Signed-in shell: top bar with the sections and the current page. Only administrators see the bulk import.
+ * Signed-in shell: top bar with the sections and the current page. Only administrators see the bulk import
+ * and can change elections, lists and candidates.
  */
 export default function App() {
   const { session, logout } = useAuth();
@@ -30,6 +33,10 @@ export default function App() {
     page = <VoterDetailPage nationalId={openVoter} onBack={() => setOpenVoter(null)} />;
   } else if (section === 'imports' && isAdministrator) {
     page = <VoterImportPage />;
+  } else if (section === 'elections') {
+    page = <ElectionsPage />;
+  } else if (section === 'candidates') {
+    page = <CandidatesPage />;
   } else {
     page = <VotersPage onOpen={setOpenVoter} />;
   }
@@ -41,6 +48,14 @@ export default function App() {
         <nav aria-label={text.navLabel} className="sections">
           <button type="button" className={section === 'voters' ? 'tab active' : 'tab'} onClick={() => go('voters')}>
             {text.voters}
+          </button>
+          <button type="button" className={section === 'elections' ? 'tab active' : 'tab'}
+                  onClick={() => go('elections')}>
+            {text.elections}
+          </button>
+          <button type="button" className={section === 'candidates' ? 'tab active' : 'tab'}
+                  onClick={() => go('candidates')}>
+            {text.candidates}
           </button>
           {isAdministrator && (
             <button type="button" className={section === 'imports' ? 'tab active' : 'tab'}

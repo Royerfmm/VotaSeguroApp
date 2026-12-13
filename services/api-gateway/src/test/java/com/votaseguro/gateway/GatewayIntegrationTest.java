@@ -61,6 +61,8 @@ class GatewayIntegrationTest {
         registry.add("votaseguro.gateway.auth-service-url", () -> downstream);
         registry.add("votaseguro.gateway.voter-registry-url", () -> downstream);
         registry.add("votaseguro.gateway.voting-district-url", () -> "http://localhost:" + CLOSED_PORT);
+        registry.add("votaseguro.gateway.election-url", () -> "http://localhost:" + CLOSED_PORT);
+        registry.add("votaseguro.gateway.candidate-url", () -> "http://localhost:" + CLOSED_PORT);
     }
 
     @AfterAll
@@ -134,6 +136,17 @@ class GatewayIntegrationTest {
 
         assertThat(response.statusCode()).isEqualTo(503);
         assertThat(response.body()).contains("SERVICE_UNAVAILABLE");
+    }
+
+    @Test
+    void electionAndCandidateRoutesReachTheirServices() throws Exception {
+        for (String path : new String[] {"/v1/elections", "/v1/elections/current", "/v1/candidate-lists",
+                "/v1/candidates/abc", "/v1/ballots/abc"}) {
+            HttpResponse<String> response = send(get(path, token(false)));
+
+            assertThat(response.statusCode()).as(path).isEqualTo(503);
+            assertThat(response.body()).as(path).contains("SERVICE_UNAVAILABLE");
+        }
     }
 
     @Test

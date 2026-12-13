@@ -10,13 +10,15 @@ module "platform" {
   instance_profile_name = var.instance_profile_name
   admin_cidrs           = var.admin_cidrs
 
-  services = ["auth", "voter-registry", "voting-district"]
+  services = ["auth", "voter-registry", "voting-district", "election", "candidate"]
 
   # One database per microservice.
   databases = {
     auth            = { engine = "postgres", database = "auth_db", username = "auth_user" }
     voter-registry  = { engine = "postgres", database = "voter_registry_db", username = "voter_registry_user" }
     voting-district = { engine = "mysql", database = "voting_district_db", username = "voting_district_user" }
+    election        = { engine = "postgres", database = "election_db", username = "election_user" }
+    candidate       = { engine = "mysql", database = "candidate_db", username = "candidate_user" }
   }
 
   # One Amazon RDS instance per microservice: small, single AZ, one day of backups.
@@ -28,7 +30,7 @@ module "platform" {
     final_snapshot        = false
   }
 
-  # 4 instances: the bastion and one ECS host per microservice (the lab allows 9). RabbitMQ, n8n, Mailpit
+  # 6 instances: the bastion and one ECS host per microservice (the lab allows 9). RabbitMQ, n8n, Mailpit
   # and Grafana run on Fargate.
   sizing = {
     bastion_instance_type      = "t3.micro"

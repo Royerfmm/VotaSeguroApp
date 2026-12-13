@@ -1,0 +1,21 @@
+votaseguro:
+  jwt:
+    secret: test-secret-for-automated-tests-0123456789
+  election:
+    # The scheduler is started by hand in the tests.
+    scheduler-enabled: false
+
+# No collector runs during tests, so telemetry export is turned off.
+management:
+  tracing:
+    export:
+      enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          enabled: false

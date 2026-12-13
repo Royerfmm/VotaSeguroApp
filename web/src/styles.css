@@ -287,3 +287,57 @@ button.link-inline {
 .checks input {
   width: auto;
 }
+
+.badge-draft {
+  background: #eceff3;
+  color: #44505e;
+}
+
+.badge-scheduled {
+  background: #fff4d6;
+  color: #7a5600;
+}
+
+.badge-open {
+  background: var(--color-notice-bg);
+  color: var(--color-notice);
+}
+
+.badge-closed {
+  background: #e3e8f4;
+  color: #1f4e79;
+}
+
+.badge-cancelled {
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}
+
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+.inline-form {
+  display: flex;
+  gap: 6px;
+}
+
+.inline-form input {
+  width: 120px;
+}
+
+.ballot-section {
+  margin: 0 0 12px;
+  border: 1px solid #d6dbe1;
+  border-radius: 6px;
+}
+
+.ballot-section ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}

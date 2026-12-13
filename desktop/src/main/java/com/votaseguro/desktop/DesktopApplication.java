@@ -2,10 +2,12 @@ package com.votaseguro.desktop;
 
 import com.votaseguro.desktop.api.ApiClient;
 import com.votaseguro.desktop.api.AuthApi;
+import com.votaseguro.desktop.api.ElectionApi;
 import com.votaseguro.desktop.api.VoterRegistryApi;
 import com.votaseguro.desktop.config.AppConfig;
 import com.votaseguro.desktop.config.DeviceLabel;
 import com.votaseguro.desktop.i18n.Messages;
+import com.votaseguro.desktop.service.BallotService;
 import com.votaseguro.desktop.service.CastVoteWizard;
 import com.votaseguro.desktop.service.IdentityVerificationService;
 import com.votaseguro.desktop.service.LoginService;
@@ -44,7 +46,8 @@ public class DesktopApplication extends Application {
         VoterLookupService voterLookupService = new VoterLookupService(
                 new VoterRegistryApi(apiClient, config.apiUrl()), session);
         verificationService = new IdentityVerificationService(voterLookupService, session);
-        wizard = new CastVoteWizard(verificationService);
+        BallotService ballotService = new BallotService(new ElectionApi(apiClient, config.apiUrl()), session);
+        wizard = new CastVoteWizard(verificationService, ballotService);
         sessionKeeper = new SessionKeeper(authApi, session,
                 () -> Platform.runLater(() -> signOut(Messages.get("login.sessionEnded"))));
 

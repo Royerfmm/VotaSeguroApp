@@ -1,0 +1,15 @@
+# Local development only. Never activate this profile in QA or PROD.
+# The secret matches the auth service dev profile so its tokens are accepted here.
+votaseguro:
+  jwt:
+    secret: ${AUTH_JWT_SECRET:local-dev-secret-change-me-0123456789abcdef}
+  election:
+    # A fast scheduler to see elections open and close quickly. To try it today, start the service with
+    # ELECTION_VOTING_DAY_START and ELECTION_VOTING_DAY_END set a few minutes ahead (for example 21:30 and 21:40).
+    scheduler-interval: ${ELECTION_SCHEDULER_INTERVAL:10s}
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
