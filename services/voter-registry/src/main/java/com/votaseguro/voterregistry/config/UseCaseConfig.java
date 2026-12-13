@@ -1,5 +1,6 @@
 package com.votaseguro.voterregistry.config;
 
+import com.votaseguro.voterregistry.adapter.out.cache.CachedPollingPlaces;
 import com.votaseguro.voterregistry.application.port.out.AccountServicePort;
 import com.votaseguro.voterregistry.application.port.out.DistrictCatalogPort;
 import com.votaseguro.voterregistry.application.port.out.PollingPlaceRepositoryPort;
@@ -10,6 +11,7 @@ import com.votaseguro.voterregistry.application.service.AccountProvisioner;
 import com.votaseguro.voterregistry.application.service.VoterImportService;
 import com.votaseguro.voterregistry.application.service.VoterService;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.springframework.context.annotation.Bean;
@@ -45,7 +47,10 @@ public class UseCaseConfig {
     VoterService voterService(VoterRepositoryPort voters, PollingPlaceRepositoryPort pollingPlaces,
                               TransactionLogPort transactionLog, DistrictCatalogPort catalog,
                               AccountServicePort accountService, AccountProvisioner accountProvisioner, Clock clock) {
-        return new VoterService(voters, pollingPlaces, transactionLog, catalog, accountService, accountProvisioner,
+        // Polling places are read on every client screen, so the list is kept in memory for a minute.
+        PollingPlaceRepositoryPort cachedPollingPlaces = new CachedPollingPlaces(pollingPlaces, clock,
+                Duration.ofMinutes(1));
+        return new VoterService(voters, cachedPollingPlaces, transactionLog, catalog, accountService, accountProvisioner,
                 clock);
     }
 
