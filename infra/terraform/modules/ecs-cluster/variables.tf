@@ -68,6 +68,17 @@ variable "services" {
   }))
 }
 
+variable "cpu_credits" {
+  description = "CPU credit mode of the burstable hosts: standard or unlimited."
+  type        = string
+  default     = "standard"
+
+  validation {
+    condition     = contains(["standard", "unlimited"], var.cpu_credits)
+    error_message = "cpu_credits must be standard or unlimited."
+  }
+}
+
 variable "container_insights" {
   description = "CloudWatch Container Insights (extra metrics, extra cost)."
   type        = bool

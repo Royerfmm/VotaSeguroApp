@@ -250,6 +250,7 @@ module "ecs" {
   image_registry            = module.ecr.registry
   image_tag                 = data.aws_ssm_parameter.image_tag.insecure_value
   container_insights        = var.sizing.container_insights
+  cpu_credits               = var.sizing.service_cpu_credits
   log_retention_days        = var.log_retention_days
 
   services = {

@@ -32,11 +32,13 @@ module "platform" {
 
   # 8 instances: the bastion, one ECS host per microservice and a second one for voter-registry and
   # voting-district, which take most of the load test (the lab allows 9). RabbitMQ, n8n, Mailpit and Grafana
-  # run on Fargate.
+  # run on Fargate. The hosts run in unlimited CPU credit mode: new t3 hosts start without credits, and in
+  # standard mode they would run the load test at 20 % CPU.
   sizing = {
     bastion_instance_type      = "t3.micro"
     service_instance_type      = "t3.small"
     service_instance_counts    = { voter-registry = 2, voting-district = 2 }
+    service_cpu_credits        = "unlimited"
     service_memory_reservation = 640
     service_memory             = 1024
     container_insights         = false

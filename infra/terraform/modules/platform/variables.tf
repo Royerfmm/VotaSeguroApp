@@ -65,6 +65,9 @@ variable "sizing" {
     # ECS hosts: one Auto Scaling Group per microservice, with this many instances (1 when not listed).
     service_instance_type   = string
     service_instance_counts = map(number)
+    # standard: the hosts slow down when their CPU credits run out; unlimited: they keep full speed and the
+    # extra CPU is billed.
+    service_cpu_credits = string
     # Memory of each microservice container in MiB: reserved for placement, and hard limit.
     service_memory_reservation = number
     service_memory             = number

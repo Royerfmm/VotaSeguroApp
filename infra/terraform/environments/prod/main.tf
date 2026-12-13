@@ -38,6 +38,7 @@ module "platform" {
     bastion_instance_type      = "t3.micro"
     service_instance_type      = "t3.medium"
     service_instance_counts    = { auth = 2, voter-registry = 2, voting-district = 2, election = 1, candidate = 1 }
+    service_cpu_credits        = "standard"
     service_memory_reservation = 1024
     service_memory             = 1536
     container_insights         = true

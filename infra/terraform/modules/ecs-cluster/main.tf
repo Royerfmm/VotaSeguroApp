@@ -108,6 +108,11 @@ resource "aws_launch_template" "host" {
     name = var.instance_profile_name
   }
 
+  # Burstable hosts in standard mode slow down to their baseline once the CPU credits run out.
+  credit_specification {
+    cpu_credits = var.cpu_credits
+  }
+
   metadata_options {
     http_tokens = "required"
     # Tasks with awsvpc networking cannot reach the host metadata; one hop is enough for the ECS agent.
