@@ -1,5 +1,6 @@
-# Continuous integration: builds and tests every part of the monorepo on each pull request and on the
-# develop (QA) and main (PROD) branches. A green run starts the deployment of that branch.
+# Continuous integration: builds and tests the parts of the monorepo changed by each pull request and push
+# to develop (QA) and main (PROD), using Turborepo to find them. A manual run tests everything.
+# A green run starts the deployment of that branch.
 name: CI
 
 on:
@@ -11,24 +12,68 @@ on:
 permissions:
   contents: read
 
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Turborepo compares the commit with its base and lists the changed workspaces; a change in a shared file
+  # (tools/, the root package.json, the lockfile, turbo.json or this workflow) selects all of them.
   # The list of microservices lives in .github/services.json: add a new service there.
   setup:
     runs-on: ubuntu-latest
     outputs:
-      services: ${{ steps.services.outputs.list }}
+      services: ${{ steps.affected.outputs.services }}
+      web: ${{ steps.affected.outputs.web }}
+      desktop: ${{ steps.affected.outputs.desktop }}
+      mobile: ${{ steps.affected.outputs.mobile }}
     steps:
       - uses: actions/checkout@v5
-      - id: services
-        run: echo "list=$(jq -c . .github/services.json)" >> "$GITHUB_OUTPUT"
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - id: affected
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            BASE="$PR_BASE"
+          elif [ "$EVENT" = "push" ] && ! echo "$PUSH_BEFORE" | grep -qE '^0+$'; then
+            BASE="$PUSH_BEFORE"
+          else
+            BASE=""
+          fi
+          if [ -n "$BASE" ]; then
+            echo "Changes since $BASE"
+            TURBO_SCM_BASE="$BASE" npx turbo ls --affected --output=json 2>/dev/null \
+              | jq -c '[.packages.items[].name]' > affected.json
+          else
+            echo "No base commit: every workspace is tested"
+            npx turbo ls --output=json 2>/dev/null | jq -c '[.packages.items[].name]' > affected.json
+          fi
+          echo "Affected workspaces: $(cat affected.json)"
+          has() { jq -e --arg n "@votaseguro/$1" 'index($n) != null' affected.json > /dev/null && echo true || echo false; }
+          echo "services=$(jq -c --slurpfile a affected.json '[.[] | select(("@votaseguro/" + .) as $n | $a[0] | index($n))]' .github/services.json)" >> "$GITHUB_OUTPUT"
+          echo "web=$(has web)" >> "$GITHUB_OUTPUT"
+          echo "desktop=$(has desktop)" >> "$GITHUB_OUTPUT"
+          echo "mobile=$(has mobile)" >> "$GITHUB_OUTPUT"
 
   services:
     name: Service ${{ matrix.service }}
     needs: setup
+    if: needs.setup.outputs.services != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -47,11 +92,17 @@ jobs:
           cache: maven
           cache-dependency-path: services/${{ matrix.service }}/pom.xml
 
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+
       # Unit tests plus API tests with Testcontainers (Docker is available on the runner).
       - name: Build and test
+        working-directory: .
         run: |
-          chmod +x mvnw
-          ./mvnw -B -ntp verify
+          npm ci
+          npx turbo run test:ci --filter=@votaseguro/${{ matrix.service }}
 
       # Test results and coverage are kept on every run (passed or failed) for the QA report.
       - name: Collect test results
@@ -75,6 +126,8 @@ jobs:
 
   web:
     name: Web app
+    needs: setup
+    if: needs.setup.outputs.web == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -86,14 +139,13 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: web/package-lock.json
 
-      - run: npm ci
-
-      # Unit and component tests with coverage; the results go to web/reports and web/coverage.
-      - run: npm run test:ci
-
-      - run: npm run build
+      # Unit and component tests with coverage (results in web/reports and web/coverage), then the build.
+      - name: Test and build
+        working-directory: .
+        run: |
+          npm ci
+          npx turbo run test:ci build --filter=@votaseguro/web
 
       # Test results and coverage are kept on every run (passed or failed) for the QA report.
       - name: Collect test results
@@ -117,6 +169,8 @@ jobs:
 
   desktop:
     name: Desktop app
+    needs: setup
+    if: needs.setup.outputs.desktop == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -131,10 +185,16 @@ jobs:
           cache: maven
           cache-dependency-path: desktop/pom.xml
 
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+
       - name: Build and test
+        working-directory: .
         run: |
-          chmod +x mvnw
-          ./mvnw -B -ntp verify
+          npm ci
+          npx turbo run test:ci --filter=@votaseguro/desktop
 
       # Test results and coverage are kept on every run (passed or failed) for the QA report.
       - name: Collect test results
@@ -158,6 +218,8 @@ jobs:
 
   mobile-core:
     name: Mobile core
+    needs: setup
+    if: needs.setup.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -172,11 +234,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+
       # The core module is plain Kotlin (no Android SDK needed); the Android app is built in Android Studio.
       - name: Test core module
+        working-directory: .
         run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon :core:test
+          npm ci
+          npx turbo run test:ci --filter=@votaseguro/mobile
 
       # Test results and coverage are kept on every run (passed or failed) for the QA report.
       - name: Collect test results

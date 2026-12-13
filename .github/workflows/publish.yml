@@ -86,17 +86,16 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: web/package-lock.json
 
       # The web app is built for each environment because the API URL is fixed at build time.
       - name: Build and upload the web app
-        working-directory: web
         env:
           VITE_API_URL: ${{ env.API_URL }}
+          TURBO_TELEMETRY_DISABLED: "1"
         run: |
           npm ci
-          npm run build
-          aws s3 sync dist "s3://${WEB_BUCKET}" --delete
+          npx turbo run build --filter=@votaseguro/web
+          aws s3 sync web/dist "s3://${WEB_BUCKET}" --delete
 
       # The hosts check the image tag in SSM every minute and restart their containers when it changes. Hosts
       # started from an older launch template (a configuration change) are replaced one at a time, and boot with

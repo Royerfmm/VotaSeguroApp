@@ -1,0 +1,8 @@
+{
+  "name": "@votaseguro/mobile",
+  "private": true,
+  "description": "VotaSeguro mobile app (Gradle project; this file lets Turborepo run it)",
+  "scripts": {
+    "test:ci": "node ../tools/wrapper.mjs gradlew --no-daemon :core:test"
+  }
+}

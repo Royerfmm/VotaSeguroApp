@@ -23,6 +23,7 @@ build/
 
 # JavaScript
 node_modules/
+.turbo/
 dist/
 
 # Android

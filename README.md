@@ -10,11 +10,12 @@ Digital voting platform: Java (Spring Boot) microservices with web, desktop and 
 | `mobile/`         | Android app (Kotlin) for voters                                |
 | `infra/`          | Terraform (AWS), Compose files of the servers, n8n workflows and scripts |
 | `.github/`        | CI/CD workflows                                                |
+| `tools/`          | Helper scripts shared by the monorepo                          |
 
 ## Tech stack
 
 Java 21, Spring Boot, PostgreSQL, MySQL, RabbitMQ, n8n, React, JavaFX, Kotlin (Jetpack Compose), Docker,
-Docker Compose, Terraform, AWS, GitHub Actions, OpenTelemetry.
+Docker Compose, Terraform, AWS, GitHub Actions, OpenTelemetry, Turborepo.
 
 ## Run locally
 
@@ -27,6 +28,19 @@ docker compose -f compose.dev.yml up -d
 
 Then start the services with the `dev` profile (auth, voting-district, voter-registry, api-gateway). The apps
 call only the API gateway at `http://localhost:8080`. See the README of each folder.
+
+## Monorepo
+
+Turborepo runs the build and tests of every workspace (each folder above with a `package.json`).
+
+```bash
+npm ci
+npm test               # tests of every workspace
+npm run affected       # workspaces changed since main
+npx turbo run test:ci --filter=@votaseguro/auth
+```
+
+CI tests only the workspaces changed by each pull request or push; a manual run tests all of them.
 
 ## Conventions
 

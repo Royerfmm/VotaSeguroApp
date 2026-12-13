@@ -1,0 +1,9 @@
+{
+  "name": "@votaseguro/voting-district",
+  "private": true,
+  "description": "VotaSeguro voting-district microservice (Maven project; this file lets Turborepo run it)",
+  "scripts": {
+    "build": "node ../../tools/wrapper.mjs mvnw -B -ntp -DskipTests package",
+    "test:ci": "node ../../tools/wrapper.mjs mvnw -B -ntp verify"
+  }
+}
