@@ -1,0 +1,9 @@
+#!/bin/bash
+# First boot of an ECS host (ECS-optimized Amazon Linux 2023): joins the cluster and declares which microservice
+# it runs, so ECS places only that service's tasks on it.
+cat >> /etc/ecs/ecs.config <<CONFIG
+ECS_CLUSTER=${cluster_name}
+ECS_INSTANCE_ATTRIBUTES={"service":"${service}"}
+ECS_CONTAINER_STOP_TIMEOUT=30s
+ECS_ENABLE_CONTAINER_METADATA=true
+CONFIG

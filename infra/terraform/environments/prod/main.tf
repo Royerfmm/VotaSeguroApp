@@ -1,4 +1,4 @@
-# Production environment (its own AWS Academy lab). Two application hosts that can grow to four.
+# Production environment (its own AWS Academy lab). One or two ECS hosts per microservice.
 module "platform" {
   source = "../../modules/platform"
 
@@ -29,15 +29,17 @@ module "platform" {
     final_snapshot        = true
   }
 
-  # 4 instances at the start (bastion, data host, 2 application hosts), 6 at most: the lab allows 9.
+  # 9 instances, the lab limit: bastion, data host and one ECS host per microservice, with a second host
+  # for the busiest ones (api-gateway, auth and voter-registry).
   sizing = {
-    bastion_instance_type = "t3.micro"
-    data_instance_type    = "t3.large"
-    data_volume_size      = 30
-    app_instance_type     = "t3.large"
-    app_min_size          = 2
-    app_desired_capacity  = 2
-    app_max_size          = 4
+    bastion_instance_type      = "t3.micro"
+    data_instance_type         = "t3.large"
+    data_volume_size           = 30
+    service_instance_type      = "t3.medium"
+    service_instance_counts    = { api-gateway = 2, auth = 2, voter-registry = 2 }
+    service_memory_reservation = 1024
+    service_memory             = 1536
+    container_insights         = true
   }
 
   tracing_sampling_probability = "0.1"

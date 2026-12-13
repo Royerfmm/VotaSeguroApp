@@ -1,5 +1,5 @@
-# Reusable job: publishes the Docker images to the ECR of one lab, uploads the web app to its S3 bucket, tells the
-# application hosts to run the new images (Docker Compose) and runs the smoke tests. The values of the environment
+# Reusable job: publishes the Docker images to the ECR of one lab, uploads the web app to its S3 bucket, deploys
+# the new images to the ECS services and runs the smoke tests. The values of the environment
 # (registry, bucket, URLs) are read from SSM Parameter Store, where Terraform writes them.
 name: Publish
 
@@ -56,7 +56,8 @@ jobs:
             echo "WEB_BUCKET=$(get web-bucket)"
             echo "API_URL=$(get api-url)"
             echo "WEB_URL=$(get web-url)"
-            echo "APP_ASG=$(get app-asg)"
+            echo "ECS_CLUSTER=$(get ecs-cluster)"
+            echo "ECS_SERVICES=$(get ecs-services)"
           } >> "$GITHUB_ENV"
 
       - uses: aws-actions/amazon-ecr-login@v2
@@ -97,14 +98,17 @@ jobs:
           npx turbo run build --filter=@votaseguro/web
           aws s3 sync web/dist "s3://${WEB_BUCKET}" --delete
 
-      # The hosts check the image tag in SSM every minute and restart their containers when it changes. Hosts
-      # started from an older launch template (a configuration change) are replaced one at a time, and boot with
-      # the new tag. AWS Academy does not allow instance refreshes, so this replaces them.
-      - name: Deploy the new version to the application hosts
+      # The image tag is stored in SSM (Terraform builds its task definitions with it) and every ECS service gets
+      # a new task definition revision with the new images (rolling update). Hosts started from an older launch
+      # template (a configuration change) are then replaced one at a time: AWS Academy does not allow instance
+      # refreshes.
+      - name: Deploy the new version to ECS
         run: |
           aws ssm put-parameter --name "${PARAMETER_PATH}/image-tag" --value "${TAG}" --overwrite >/dev/null
-          echo "Image tag ${TAG} published; the hosts pick it up within two minutes."
-          bash .github/scripts/replace-outdated-hosts.sh "${APP_ASG}"
+          bash .github/scripts/deploy-ecs.sh "${ECS_CLUSTER}" "${ECS_SERVICES}" "${ECR_REGISTRY}" "${TAG}"
+          for SERVICE in ${ECS_SERVICES//,/ }; do
+            bash .github/scripts/replace-outdated-hosts.sh "${ECS_CLUSTER}" "${ECS_CLUSTER}-${SERVICE}-hosts" "${SERVICE}"
+          done
 
       # Checks that the environment was created and wired correctly: web app online and API reachable.
       - name: Smoke tests

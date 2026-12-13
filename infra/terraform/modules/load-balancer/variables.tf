@@ -11,13 +11,18 @@ variable "subnet_ids" {
   type        = list(string)
 }
 
-variable "target_port" {
-  description = "Port of the api-gateway container on the application hosts."
-  type        = number
+variable "services" {
+  description = "Port of each microservice, by name."
+  type        = map(number)
+}
+
+variable "public_service" {
+  description = "Microservice that receives the public API traffic on port 80."
+  type        = string
 }
 
 variable "health_check_path" {
-  description = "Health path of the API gateway (Spring Boot Actuator readiness probe)."
+  description = "Health path of the microservices (Spring Boot Actuator readiness probe)."
   type        = string
   default     = "/actuator/health/readiness"
 }

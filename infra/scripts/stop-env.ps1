@@ -3,8 +3,9 @@
   Stops the EC2 instances of one environment to save lab credit (the resources stay created).
 
 .DESCRIPTION
-  Suspends the Auto Scaling Group of the application hosts first, so it does not replace them, then stops every
-  running instance tagged Project=VotaSeguro and Environment=<env>. Start them again with start-env.ps1.
+  Suspends the Auto Scaling Groups of the ECS hosts first, so they do not replace them, stops every running
+  instance tagged Project=VotaSeguro and Environment=<env>, and stops the RDS databases (AWS starts a stopped
+  database again by itself after 7 days). Start everything again with start-env.ps1.
 
 .EXAMPLE
   .\infra\scripts\stop-env.ps1 -Environment qa
@@ -22,10 +23,21 @@ param(
 $ErrorActionPreference = "Stop"
 $env:AWS_PROFILE = $AwsProfile
 
-$asg = "votaseguro-$Environment-app-hosts"
-aws autoscaling suspend-processes --region $Region --auto-scaling-group-name $asg `
-    --scaling-processes Launch Terminate HealthCheck ReplaceUnhealthy AZRebalance AlarmNotification ScheduledActions
-Write-Host "Auto Scaling Group $asg suspended."
+$prefix = "votaseguro-$Environment-"
+$groups = aws autoscaling describe-auto-scaling-groups --region $Region `
+    --query "AutoScalingGroups[?starts_with(AutoScalingGroupName, '$prefix')].AutoScalingGroupName" --output text
+foreach ($asg in ($groups -split '\s+' | Where-Object { $_ })) {
+    aws autoscaling suspend-processes --region $Region --auto-scaling-group-name $asg `
+        --scaling-processes Launch Terminate HealthCheck ReplaceUnhealthy AZRebalance AlarmNotification ScheduledActions
+    Write-Host "Auto Scaling Group $asg suspended."
+}
+
+$databases = aws rds describe-db-instances --region $Region `
+    --query "DBInstances[?starts_with(DBInstanceIdentifier, '$prefix') && DBInstanceStatus=='available'].DBInstanceIdentifier" --output text
+foreach ($db in ($databases -split '\s+' | Where-Object { $_ })) {
+    aws rds stop-db-instance --region $Region --db-instance-identifier $db | Out-Null
+    Write-Host "Stopping database $db."
+}
 
 $ids = aws ec2 describe-instances --region $Region `
     --filters "Name=tag:Project,Values=VotaSeguro" "Name=tag:Environment,Values=$Environment" "Name=instance-state-name,Values=running" `

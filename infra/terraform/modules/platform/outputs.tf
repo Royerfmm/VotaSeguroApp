@@ -28,8 +28,12 @@ output "database_endpoints" {
   value = module.rds.endpoints
 }
 
-output "app_asg_name" {
-  value = module.app.asg_name
+output "ecs_cluster_name" {
+  value = module.ecs.cluster_name
+}
+
+output "ecs_asg_names" {
+  value = module.ecs.asg_names
 }
 
 output "secret_arns" {

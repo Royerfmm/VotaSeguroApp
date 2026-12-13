@@ -15,7 +15,7 @@ Digital voting platform: Java (Spring Boot) microservices with web, desktop and 
 ## Tech stack
 
 Java 21, Spring Boot, PostgreSQL, MySQL, RabbitMQ, n8n, React, JavaFX, Kotlin (Jetpack Compose), Docker,
-Docker Compose, Terraform, AWS, GitHub Actions, OpenTelemetry, Turborepo.
+Docker Compose, Terraform, AWS (ECS, RDS, API Gateway, ECR), GitHub Actions, OpenTelemetry, Turborepo.
 
 ## Run locally
 
