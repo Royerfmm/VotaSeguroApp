@@ -1,0 +1,12 @@
+{
+  "name": "votaseguro-e2e-tests",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end tests of the VotaSeguro web console (Playwright)",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

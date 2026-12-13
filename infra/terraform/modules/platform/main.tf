@@ -99,6 +99,8 @@ module "secrets" {
   name_prefix          = local.name_prefix
   databases            = var.databases
   recovery_window_days = var.secret_recovery_days
+
+  create_qa_automation_account = var.qa_automation_account
 }
 
 module "rds" {
@@ -190,7 +192,7 @@ locals {
 
   # What each microservice needs besides the common values and its database.
   service_environment = {
-    auth = {
+    auth = merge({
       RABBITMQ_HOST         = module.support.host
       AUTH_CLIENT_IP_HEADER = local.client_ip_header
       # Login attempts per caller address and minute (the api-gateway microservice did this before).
@@ -200,7 +202,14 @@ locals {
       VOTASEGURO_SEED_USERS_0_USERNAME = "admin"
       VOTASEGURO_SEED_USERS_0_ROLES_0  = "ADMINISTRATOR"
       VOTASEGURO_SEED_USERS_0_FULLNAME = "Administrador"
-    }
+      },
+      # Account of the automated tests (only QA).
+      { for key, value in {
+        VOTASEGURO_SEED_USERS_1_USERNAME = "qa-automation"
+        VOTASEGURO_SEED_USERS_1_ROLES_0  = "ADMINISTRATOR"
+        VOTASEGURO_SEED_USERS_1_FULLNAME = "Pruebas automatizadas"
+      } : key => value if var.qa_automation_account }
+    )
     voter-registry = {
       AUTH_SERVICE_URL            = local.service_url["auth"]
       VOTING_DISTRICT_SERVICE_URL = local.service_url["voting-district"]
@@ -214,11 +223,15 @@ locals {
     }
   }
   service_secrets = {
-    auth = {
+    auth = merge({
       RABBITMQ_USER                    = "${local.secret_arns["rabbitmq"]}:username::"
       RABBITMQ_PASSWORD                = "${local.secret_arns["rabbitmq"]}:password::"
       VOTASEGURO_SEED_USERS_0_PASSWORD = local.secret_arns["admin"]
-    }
+      },
+      { for key, value in {
+        VOTASEGURO_SEED_USERS_1_PASSWORD = lookup(local.secret_arns, "qa-automation", "")
+      } : key => value if var.qa_automation_account }
+    )
   }
 }
 

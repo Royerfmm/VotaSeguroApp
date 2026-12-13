@@ -41,12 +41,17 @@ module "platform" {
     container_insights         = false
   }
 
-  tracing_sampling_probability = "1.0"
+  # The load test sends about 1,667 requests per second: one trace in ten keeps Grafana from slowing it down.
+  tracing_sampling_probability = "0.1"
 
+  # Room for the load test of every deployment (100,000 requests in one minute).
   throttling = {
-    rate_limit  = 50
-    burst_limit = 100
+    rate_limit  = 2500
+    burst_limit = 3000
   }
+
+  # Account of the automated tests (functional, E2E and load) that run after each deployment.
+  qa_automation_account = true
 
   # QA is rebuilt often: deleted secrets go away at once.
   secret_recovery_days = 0

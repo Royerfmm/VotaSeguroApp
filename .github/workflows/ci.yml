@@ -7,6 +7,8 @@ on:
   pull_request:
   push:
     branches: [develop, main]
+  # Deploy QA calls it on a manual run, so its report includes the unit tests.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -16,7 +18,8 @@ env:
   TURBO_TELEMETRY_DISABLED: "1"
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The workflow name is the caller's when Deploy QA calls it, so both never cancel each other.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -48,3 +48,8 @@ web/reports/
 # Lambda packages built by Terraform
 infra/terraform/**/.build/
 infra/lambda/*/reports/
+
+# Reports of the QA tests run from a computer
+tests/**/reports/
+tests/e2e/test-results/
+tests/e2e/playwright-report/
