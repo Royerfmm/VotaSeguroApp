@@ -10,7 +10,7 @@ module "platform" {
   instance_profile_name = var.instance_profile_name
   admin_cidrs           = var.admin_cidrs
 
-  services = ["api-gateway", "auth", "voter-registry", "voting-district"]
+  services = ["auth", "voter-registry", "voting-district"]
 
   # One database per microservice.
   databases = {
@@ -28,7 +28,7 @@ module "platform" {
     final_snapshot        = false
   }
 
-  # 5 instances: the bastion and one ECS host per microservice (the lab allows 9). RabbitMQ, n8n, Mailpit
+  # 4 instances: the bastion and one ECS host per microservice (the lab allows 9). RabbitMQ, n8n, Mailpit
   # and Grafana run on Fargate.
   sizing = {
     bastion_instance_type      = "t3.micro"

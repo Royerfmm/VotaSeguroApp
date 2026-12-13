@@ -12,7 +12,8 @@ own AWS account.
 Each environment: VPC over two availability zones with a NAT Gateway, one Amazon RDS instance per microservice
 (PostgreSQL or MySQL), an Amazon ECS cluster with one Auto Scaling Group of EC2 hosts per microservice, RabbitMQ,
 n8n, Mailpit and Grafana LGTM on Fargate behind an internal NLB, an internal ALB (one target group per
-microservice) behind API Gateway, ECR, Secrets Manager and an S3 bucket for the web app. All resources carry the tags `Project`, `Environment`, `CostCenter`, `Component` and `Service`.
+microservice, routed by path) behind API Gateway with a Lambda authorizer (`infra/lambda/session-authorizer`),
+ECR, Secrets Manager and an S3 bucket for the web app. The `api-gateway` microservice only runs locally. All resources carry the tags `Project`, `Environment`, `CostCenter`, `Component` and `Service`.
 
 ## Usage
 

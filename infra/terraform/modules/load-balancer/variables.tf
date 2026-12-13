@@ -16,9 +16,9 @@ variable "services" {
   type        = map(number)
 }
 
-variable "public_service" {
-  description = "Microservice that receives the public API traffic on port 80."
-  type        = string
+variable "public_paths" {
+  description = "Public API paths of each microservice (ALB path patterns, * matches any characters)."
+  type        = map(list(string))
 }
 
 variable "health_check_path" {

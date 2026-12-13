@@ -12,7 +12,7 @@ resource "random_password" "jwt" {
 
 resource "aws_secretsmanager_secret" "jwt" {
   name                    = "${var.name_prefix}/auth/jwt-secret"
-  description             = "HS256 key shared by auth, api-gateway and the services that validate tokens"
+  description             = "HS256 key shared by auth, the Lambda authorizer and the services that validate tokens"
   recovery_window_in_days = var.recovery_window_days
 
   tags = merge(local.tags, { Service = "auth" })

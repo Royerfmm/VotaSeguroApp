@@ -12,6 +12,11 @@ data "aws_iam_instance_profile" "lab" {
   name = var.instance_profile_name
 }
 
+# AWS Academy does not allow creating IAM roles: the Lambda authorizer runs with LabRole.
+data "aws_iam_role" "lab" {
+  name = var.lab_role_name
+}
+
 locals {
   name_prefix = "votaseguro-${var.environment}"
   ami_id      = nonsensitive(data.aws_ssm_parameter.al2023.value)
@@ -26,13 +31,26 @@ locals {
 
   image_tag_parameter = "/${local.name_prefix}/pipeline/image-tag"
 
-  # Port of every microservice (the same as in local development).
+  # Port of every microservice (the same as in local development). The api-gateway microservice only runs
+  # locally: in AWS, API Gateway, its Lambda authorizer and the load balancer do its work.
   service_ports = {
-    api-gateway     = 8080
     auth            = 8081
     voter-registry  = 8082
     voting-district = 8083
   }
+
+  # Public API paths of each microservice (the same routes as the api-gateway microservice).
+  public_paths = {
+    auth           = ["/v1/auth/*"]
+    voter-registry = ["/v1/voters", "/v1/voters/*", "/v1/polling-places", "/v1/polling-places/*"]
+    voting-district = [
+      "/v1/provinces", "/v1/provinces/*", "/v1/cantons/*", "/v1/parishes/*", "/v1/faculties", "/v1/faculties/*",
+      "/v1/buildings/*",
+    ]
+  }
+
+  # Header where API Gateway puts the caller's address (login rate limit of auth).
+  client_ip_header = "X-Client-Ip"
 }
 
 module "network" {
@@ -107,11 +125,11 @@ module "web" {
 module "load_balancer" {
   source = "../load-balancer"
 
-  name_prefix    = local.name_prefix
-  vpc_id         = module.network.vpc_id
-  subnet_ids     = module.network.app_subnet_ids
-  services       = { for name in var.services : name => local.service_ports[name] }
-  public_service = "api-gateway"
+  name_prefix  = local.name_prefix
+  vpc_id       = module.network.vpc_id
+  subnet_ids   = module.network.app_subnet_ids
+  services     = { for name in var.services : name => local.service_ports[name] }
+  public_paths = { for name in var.services : name => local.public_paths[name] if contains(keys(local.public_paths), name) }
 }
 
 module "support" {
@@ -168,14 +186,11 @@ locals {
 
   # What each microservice needs besides the common values and its database.
   service_environment = {
-    api-gateway = {
-      AUTH_SERVICE_URL            = local.service_url["auth"]
-      VOTER_REGISTRY_SERVICE_URL  = local.service_url["voter-registry"]
-      VOTING_DISTRICT_SERVICE_URL = local.service_url["voting-district"]
-      CORS_ALLOWED_ORIGINS        = module.web.website_url
-    }
     auth = {
-      RABBITMQ_HOST = module.support.host
+      RABBITMQ_HOST         = module.support.host
+      AUTH_CLIENT_IP_HEADER = local.client_ip_header
+      # Login attempts per caller address and minute (the api-gateway microservice did this before).
+      AUTH_LOGIN_ATTEMPTS_PER_MINUTE = "10"
       # First administrator of the environment; created only when it does not exist yet.
       VOTASEGURO_SEED_ENABLED          = "true"
       VOTASEGURO_SEED_USERS_0_USERNAME = "admin"
@@ -249,6 +264,13 @@ module "api_gateway" {
   throttling_rate_limit  = var.throttling.rate_limit
   throttling_burst_limit = var.throttling.burst_limit
   log_retention_days     = var.log_retention_days
+
+  lambda_role_arn       = data.aws_iam_role.lab.arn
+  authorizer_source_dir = "${local.infra_dir}/lambda/session-authorizer"
+  jwt_secret_arn        = local.secret_arns["jwt"]
+  session_check_url     = "${local.service_url["auth"]}/v1/auth/sessions/current"
+  auth_port             = local.service_ports["auth"]
+  client_ip_header      = local.client_ip_header
 }
 
 # ---------------------------------------------------------------------------------------------------------

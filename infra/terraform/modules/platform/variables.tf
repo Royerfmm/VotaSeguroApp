@@ -21,6 +21,12 @@ variable "instance_profile_name" {
   type        = string
 }
 
+variable "lab_role_name" {
+  description = "Existing IAM role for the Lambda authorizer (LabRole in AWS Academy)."
+  type        = string
+  default     = "LabRole"
+}
+
 variable "admin_cidrs" {
   description = "Administrator IP ranges allowed to SSH into the bastion."
   type        = list(string)

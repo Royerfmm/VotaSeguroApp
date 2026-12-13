@@ -12,7 +12,7 @@ variable "subnet_ids" {
 }
 
 variable "alb_listener_arn" {
-  description = "Listener of the internal load balancer."
+  description = "Listener of the internal load balancer that routes the public paths."
   type        = string
 }
 
@@ -43,4 +43,41 @@ variable "log_retention_days" {
 variable "tags" {
   type    = map(string)
   default = {}
+}
+
+variable "lambda_role_arn" {
+  description = "Execution role of the Lambda authorizer."
+  type        = string
+}
+
+variable "authorizer_source_dir" {
+  description = "Folder with the code of the Lambda authorizer."
+  type        = string
+}
+
+variable "jwt_secret_arn" {
+  description = "Secret with the key that signs the tokens."
+  type        = string
+}
+
+variable "session_check_url" {
+  description = "Endpoint of the auth service that tells whether a session is active."
+  type        = string
+}
+
+variable "auth_port" {
+  description = "Port of the auth service on the internal load balancer."
+  type        = number
+}
+
+variable "authorizer_cache_seconds" {
+  description = "Seconds an authorizer answer is reused for the same token."
+  type        = number
+  default     = 10
+}
+
+variable "client_ip_header" {
+  description = "Header that carries the caller's address to the microservices."
+  type        = string
+  default     = "X-Client-Ip"
 }

@@ -78,6 +78,11 @@ votaseguro:
   session:
     # A session without heartbeat for this long ends by itself; apps send one every minute.
     idle-timeout: ${AUTH_SESSION_IDLE_TIMEOUT:5m}
+  login:
+    # Login attempts allowed per client IP and minute; 0 is off (locally the api-gateway service limits them).
+    attempts-per-minute: ${AUTH_LOGIN_ATTEMPTS_PER_MINUTE:0}
+    # Header with the caller's address, overwritten by Amazon API Gateway; empty uses the peer address.
+    client-ip-header: ${AUTH_CLIENT_IP_HEADER:}
 
 logging:
   pattern:

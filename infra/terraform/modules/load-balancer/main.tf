@@ -1,11 +1,18 @@
 # Internal Application Load Balancer with one target group per microservice (ECS tasks, by IP):
-#   port 80         -> the public entry service, target of API Gateway (through a VPC Link)
+#   port 80         -> public API from API Gateway (through a VPC Link), routed to a service by path
 #   port of service -> that service, for the calls between microservices (for example auth on 8081)
 # It also spreads the traffic over the tasks of a service when it has more than one.
 
 locals {
   tags  = merge(var.tags, { Component = "load-balancer" })
   ports = [for port in values(var.services) : port]
+
+  # A listener rule accepts at most 5 path patterns, so longer lists are split over several rules.
+  public_rules = flatten([
+    for service in sort(keys(var.public_paths)) : [
+      for chunk in chunklist(var.public_paths[service], 5) : { service = service, paths = chunk }
+    ]
+  ])
 }
 
 data "aws_vpc" "this" {
@@ -86,12 +93,38 @@ resource "aws_lb_listener" "http" {
   port              = 80
   protocol          = "HTTP"
 
+  # A path no microservice owns.
   default_action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.service[var.public_service].arn
+    type = "fixed-response"
+
+    fixed_response {
+      content_type = "application/json"
+      status_code  = "404"
+      message_body = jsonencode({ status = 404, title = "Not found", code = "NOT_FOUND" })
+    }
   }
 
   tags = local.tags
+}
+
+resource "aws_lb_listener_rule" "public" {
+  for_each = { for index, rule in local.public_rules : tostring(index) => rule }
+
+  listener_arn = aws_lb_listener.http.arn
+  priority     = 10 + tonumber(each.key)
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.service[each.value.service].arn
+  }
+
+  condition {
+    path_pattern {
+      values = each.value.paths
+    }
+  }
+
+  tags = merge(local.tags, { Service = each.value.service })
 }
 
 resource "aws_lb_listener" "service" {

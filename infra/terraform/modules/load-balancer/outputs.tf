@@ -17,5 +17,5 @@ output "dns_name" {
 
 # The listeners must exist before an ECS service registers tasks in their target groups.
 output "listener_ids" {
-  value = concat([aws_lb_listener.http.id], [for l in aws_lb_listener.service : l.id])
+  value = concat([aws_lb_listener.http.id], [for l in aws_lb_listener.service : l.id], [for r in aws_lb_listener_rule.public : r.id])
 }

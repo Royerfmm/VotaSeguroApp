@@ -10,7 +10,7 @@ module "platform" {
   instance_profile_name = var.instance_profile_name
   admin_cidrs           = var.admin_cidrs
 
-  services = ["api-gateway", "auth", "voter-registry", "voting-district"]
+  services = ["auth", "voter-registry", "voting-district"]
 
   # One database per microservice.
   databases = {
@@ -29,12 +29,12 @@ module "platform" {
     final_snapshot        = true
   }
 
-  # 9 instances, the lab limit: the bastion and two ECS hosts per microservice. RabbitMQ, n8n, Mailpit and
-  # Grafana run on Fargate.
+  # 7 instances: the bastion and two ECS hosts per microservice (the lab allows 9). RabbitMQ, n8n, Mailpit
+  # and Grafana run on Fargate.
   sizing = {
     bastion_instance_type      = "t3.micro"
     service_instance_type      = "t3.medium"
-    service_instance_counts    = { api-gateway = 2, auth = 2, voter-registry = 2, voting-district = 2 }
+    service_instance_counts    = { auth = 2, voter-registry = 2, voting-district = 2 }
     service_memory_reservation = 1024
     service_memory             = 1536
     container_insights         = true
