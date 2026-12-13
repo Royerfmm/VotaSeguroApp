@@ -33,12 +33,23 @@ variable "services" {
 }
 
 variable "databases" {
-  description = "Database of each microservice (containers on the data host)."
+  description = "Database of each microservice (one Amazon RDS instance each)."
   type = map(object({
     engine   = string
     database = string
     username = string
   }))
+}
+
+variable "database" {
+  description = "Amazon RDS settings shared by the databases of the environment."
+  type = object({
+    instance_class        = string
+    allocated_storage     = number
+    backup_retention_days = number
+    deletion_protection   = bool
+    final_snapshot        = bool
+  })
 }
 
 variable "sizing" {

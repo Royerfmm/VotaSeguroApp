@@ -12,11 +12,21 @@ module "platform" {
 
   services = ["api-gateway", "auth", "voter-registry", "voting-district"]
 
-  # One database per microservice, as containers on the data host.
+  # One database per microservice.
   databases = {
     auth            = { engine = "postgres", database = "auth_db", username = "auth_user" }
     voter-registry  = { engine = "postgres", database = "voter_registry_db", username = "voter_registry_user" }
     voting-district = { engine = "mysql", database = "voting_district_db", username = "voting_district_user" }
+  }
+
+  # One Amazon RDS instance per microservice: a week of backups, protected against deletion, and a final
+  # snapshot if one is ever deleted (AWS Academy does not allow Multi-AZ).
+  database = {
+    instance_class        = "db.t3.small"
+    allocated_storage     = 30
+    backup_retention_days = 7
+    deletion_protection   = true
+    final_snapshot        = true
   }
 
   # 4 instances at the start (bastion, data host, 2 application hosts), 6 at most: the lab allows 9.

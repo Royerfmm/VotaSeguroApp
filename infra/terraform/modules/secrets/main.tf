@@ -46,7 +46,7 @@ resource "aws_secretsmanager_secret_version" "admin" {
   secret_string = random_password.admin.result
 }
 
-# One secret per microservice database (the databases run as containers on the data host).
+# One secret per microservice database (the user and password of its Amazon RDS instance).
 resource "random_password" "database" {
   for_each = var.databases
 

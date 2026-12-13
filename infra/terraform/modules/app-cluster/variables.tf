@@ -86,8 +86,13 @@ variable "compose_version" {
 }
 
 variable "data_host_ip" {
-  description = "Private IP of the data host (databases, broker, collector)."
+  description = "Private IP of the data host (broker, collector)."
   type        = string
+}
+
+variable "database_endpoints" {
+  description = "Host and port of the RDS database of each microservice."
+  type        = map(object({ host = string, port = number }))
 }
 
 variable "ecr_registry" {

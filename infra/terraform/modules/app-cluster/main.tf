@@ -81,6 +81,7 @@ resource "aws_launch_template" "app" {
     config_version               = var.config_version
     compose_version              = var.compose_version
     data_host_ip                 = var.data_host_ip
+    database_endpoints           = var.database_endpoints
     ecr_registry                 = var.ecr_registry
     web_url                      = var.web_url
     image_tag_parameter          = var.image_tag_parameter

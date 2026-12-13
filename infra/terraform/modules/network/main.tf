@@ -1,7 +1,7 @@
 # One VPC per environment over two availability zones, with three subnet tiers:
 #   public: NAT Gateway and bastion (the only resources with a public IP)
 #   app:    application hosts of the Auto Scaling Group and the internal load balancer (private)
-#   data:   data host that runs the database containers (private)
+#   data:   Amazon RDS databases and the data host (private)
 
 locals {
   tags = merge(var.tags, { Component = "network" })
