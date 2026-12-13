@@ -48,10 +48,15 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "// Common checks for every response: the gateway always returns the transaction id and answers fast enough.",
-          "pm.test('Response carries the transaction id', () => {",
-          "  pm.expect(pm.response.headers.get('X-Transaction-Id')).to.eql(pm.variables.get('transactionId'));",
-          "});",
+          "// Common checks for every response: the microservices always return the transaction id and answer fast enough.",
+          "// A request without a token to a protected route is rejected by API Gateway itself, before any microservice.",
+          "const answeredByGateway = pm.response.code === 401 && !pm.request.headers.has('Authorization')",
+          "  && !pm.request.url.getPath().startsWith('/v1/auth/');",
+          "if (!answeredByGateway) {",
+          "  pm.test('Response carries the transaction id', () => {",
+          "    pm.expect(pm.response.headers.get('X-Transaction-Id')).to.eql(pm.variables.get('transactionId'));",
+          "  });",
+          "}",
           "pm.test('Response time below ' + pm.environment.get('maxResponseMs') + ' ms', () => {",
           "  pm.expect(pm.response.responseTime).to.be.below(Number(pm.environment.get('maxResponseMs') || 3000));",
           "});"
