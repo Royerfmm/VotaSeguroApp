@@ -36,8 +36,8 @@ export const options = {
       timeUnit: '1m',
       duration: '1m',
       startTime: '30s',
-      preAllocatedVUs: 400,
-      maxVUs: 2500,
+      preAllocatedVUs: 600,
+      maxVUs: 4000,
     },
     // The apps send a heartbeat every minute; without it the session would end after 5 idle minutes.
     heartbeat: {
