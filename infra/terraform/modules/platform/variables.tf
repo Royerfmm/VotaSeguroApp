@@ -56,8 +56,6 @@ variable "sizing" {
   description = "Instance types and host counts of the environment."
   type = object({
     bastion_instance_type = string
-    data_instance_type    = string
-    data_volume_size      = number
     # ECS hosts: one Auto Scaling Group per microservice, with this many instances (1 when not listed).
     service_instance_type   = string
     service_instance_counts = map(number)
@@ -74,12 +72,6 @@ variable "throttling" {
     rate_limit  = number
     burst_limit = number
   })
-}
-
-variable "compose_version" {
-  description = "Docker Compose plugin version installed on the hosts."
-  type        = string
-  default     = "v5.7.1"
 }
 
 variable "tracing_sampling_probability" {

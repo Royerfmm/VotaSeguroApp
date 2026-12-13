@@ -3,8 +3,9 @@
   Starts again the EC2 instances of one environment stopped with stop-env.ps1.
 
 .DESCRIPTION
-  Starts the RDS databases, the bastion and the data host first, then the ECS hosts, and finally resumes their
-  Auto Scaling Groups. ECS starts the microservice tasks again when the hosts join the cluster.
+  Starts the RDS databases and the bastion first, then the ECS hosts, resumes their Auto Scaling Groups and
+  starts the Fargate tools again (RabbitMQ, n8n, Mailpit, Grafana). ECS starts the microservice tasks again when
+  the hosts join the cluster.
 
 .EXAMPLE
   .\infra\scripts\start-env.ps1 -Environment qa
@@ -43,7 +44,7 @@ foreach ($db in $databases) {
     aws rds wait db-instance-available --region $Region --db-instance-identifier $db
 }
 
-$core = Get-StoppedInstances @("bastion", "data-host")
+$core = Get-StoppedInstances @("bastion")
 if ($core.Count -gt 0) {
     aws ec2 start-instances --region $Region --instance-ids $core | Out-Null
     aws ec2 wait instance-running --region $Region --instance-ids $core
@@ -61,4 +62,10 @@ $groups = aws autoscaling describe-auto-scaling-groups --region $Region `
 foreach ($asg in ($groups -split '\s+' | Where-Object { $_ })) {
     aws autoscaling resume-processes --region $Region --auto-scaling-group-name $asg
     Write-Host "Auto Scaling Group $asg resumed."
+}
+
+$cluster = "votaseguro-$Environment"
+foreach ($service in @("rabbitmq", "n8n", "mailpit", "observability")) {
+    aws ecs update-service --region $Region --cluster $cluster --service $service --desired-count 1 | Out-Null
+    Write-Host "Fargate service $service started."
 }

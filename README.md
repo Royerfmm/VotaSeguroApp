@@ -8,7 +8,7 @@ Digital voting platform: Java (Spring Boot) microservices with web, desktop and 
 | `web/`            | Web console (React) for administrators, analysts and auditors  |
 | `desktop/`        | Desktop app (JavaFX) for polling station officers              |
 | `mobile/`         | Android app (Kotlin) for voters                                |
-| `infra/`          | Terraform (AWS), Compose files of the servers, n8n workflows and scripts |
+| `infra/`          | Terraform (AWS), n8n workflows and scripts                     |
 | `.github/`        | CI/CD workflows                                                |
 | `tools/`          | Helper scripts shared by the monorepo                          |
 

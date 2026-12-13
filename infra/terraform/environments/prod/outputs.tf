@@ -18,8 +18,8 @@ output "bastion_public_dns" {
   value = module.platform.bastion_public_dns
 }
 
-output "data_host_private_ip" {
-  value = module.platform.data_host_private_ip
+output "support_host" {
+  value = module.platform.support_host
 }
 
 output "ecs_cluster_name" {

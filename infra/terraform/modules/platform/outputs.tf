@@ -20,8 +20,9 @@ output "bastion_public_dns" {
   value = module.bastion.public_dns
 }
 
-output "data_host_private_ip" {
-  value = module.data_host.private_ip
+output "support_host" {
+  description = "Support load balancer: RabbitMQ, OTLP, SMTP sandbox and admin consoles."
+  value       = module.support.host
 }
 
 output "database_endpoints" {

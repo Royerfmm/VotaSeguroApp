@@ -1,6 +1,5 @@
-# Private bucket with the Docker Compose files (and the n8n workflows) that the hosts download at boot.
-# Terraform uploads them from the repository, so a change in infra/compose or infra/n8n reaches the hosts on
-# the next apply and the next instance start.
+# Private bucket with the n8n init scripts and workflows that the n8n task copies when it starts. Terraform
+# uploads them from the repository, so a change in infra/n8n reaches n8n on the next apply and task start.
 
 locals {
   tags = merge(var.tags, { Component = "configuration" })

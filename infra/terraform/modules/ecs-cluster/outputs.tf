@@ -1,9 +1,13 @@
+output "cluster_arn" {
+  value = aws_ecs_cluster.this.arn
+}
+
 output "cluster_name" {
   value = aws_ecs_cluster.this.name
 }
 
 output "task_security_group_id" {
-  description = "Security group of the microservice tasks (clients of RDS and the data host)."
+  description = "Security group of the microservice tasks (clients of RDS)."
   value       = aws_security_group.tasks.id
 }
 
