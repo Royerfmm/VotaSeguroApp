@@ -21,6 +21,12 @@ variable "instance_profile_name" {
   type        = string
 }
 
+variable "lab_role_name" {
+  description = "Existing IAM role for the Lambda authorizer (LabRole in AWS Academy)."
+  type        = string
+  default     = "LabRole"
+}
+
 variable "admin_cidrs" {
   description = "Administrator IP ranges allowed to SSH into the bastion."
   type        = list(string)
@@ -28,7 +34,7 @@ variable "admin_cidrs" {
 }
 
 variable "services" {
-  description = "Microservices deployed as Docker containers."
+  description = "Microservices deployed as ECS services (their images live in ECR)."
   type        = list(string)
 }
 
@@ -56,12 +62,13 @@ variable "sizing" {
   description = "Instance types and host counts of the environment."
   type = object({
     bastion_instance_type = string
-    data_instance_type    = string
-    data_volume_size      = number
-    app_instance_type     = string
-    app_min_size          = number
-    app_desired_capacity  = number
-    app_max_size          = number
+    # ECS hosts: one Auto Scaling Group per microservice, with this many instances (1 when not listed).
+    service_instance_type   = string
+    service_instance_counts = map(number)
+    # Memory of each microservice container in MiB: reserved for placement, and hard limit.
+    service_memory_reservation = number
+    service_memory             = number
+    container_insights         = bool
   })
 }
 
@@ -71,12 +78,6 @@ variable "throttling" {
     rate_limit  = number
     burst_limit = number
   })
-}
-
-variable "compose_version" {
-  description = "Docker Compose plugin version installed on the hosts."
-  type        = string
-  default     = "v5.7.1"
 }
 
 variable "tracing_sampling_probability" {

@@ -1,4 +1,4 @@
-# Production environment (its own AWS Academy lab). Two application hosts that can grow to four.
+# Production environment (its own AWS Academy lab). One or two ECS hosts per microservice.
 module "platform" {
   source = "../../modules/platform"
 
@@ -10,7 +10,7 @@ module "platform" {
   instance_profile_name = var.instance_profile_name
   admin_cidrs           = var.admin_cidrs
 
-  services = ["api-gateway", "auth", "voter-registry", "voting-district"]
+  services = ["auth", "voter-registry", "voting-district"]
 
   # One database per microservice.
   databases = {
@@ -29,15 +29,15 @@ module "platform" {
     final_snapshot        = true
   }
 
-  # 4 instances at the start (bastion, data host, 2 application hosts), 6 at most: the lab allows 9.
+  # 7 instances: the bastion and two ECS hosts per microservice (the lab allows 9). RabbitMQ, n8n, Mailpit
+  # and Grafana run on Fargate.
   sizing = {
-    bastion_instance_type = "t3.micro"
-    data_instance_type    = "t3.large"
-    data_volume_size      = 30
-    app_instance_type     = "t3.large"
-    app_min_size          = 2
-    app_desired_capacity  = 2
-    app_max_size          = 4
+    bastion_instance_type      = "t3.micro"
+    service_instance_type      = "t3.medium"
+    service_instance_counts    = { auth = 2, voter-registry = 2, voting-district = 2 }
+    service_memory_reservation = 1024
+    service_memory             = 1536
+    container_insights         = true
   }
 
   tracing_sampling_probability = "0.1"

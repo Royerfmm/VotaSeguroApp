@@ -1,6 +1,6 @@
 #!/bin/sh
-# Entry point of the n8n-init container (compose.dev.yml locally, infra/compose/data/compose.yml in QA and
-# PROD). It runs every time the environment starts, before n8n, and leaves n8n ready to send the welcome e-mail:
+# Entry point of the n8n-init container (compose.dev.yml locally, the n8n task on Fargate in QA and PROD). It
+# runs every time the environment starts, before n8n, and leaves n8n ready to send the welcome e-mail:
 #   1. declares the RabbitMQ exchanges and queues read by the workflows;
 #   2. imports the RabbitMQ and SMTP credentials, built from the .env variables;
 #   3. imports every workflow in /workflows and publishes it, so it is active when n8n starts.

@@ -18,12 +18,20 @@ output "bastion_public_dns" {
   value = module.platform.bastion_public_dns
 }
 
-output "data_host_private_ip" {
-  value = module.platform.data_host_private_ip
+output "support_host" {
+  value = module.platform.support_host
 }
 
-output "app_asg_name" {
-  value = module.platform.app_asg_name
+output "ecs_cluster_name" {
+  value = module.platform.ecs_cluster_name
+}
+
+output "ecs_asg_names" {
+  value = module.platform.ecs_asg_names
+}
+
+output "database_endpoints" {
+  value = module.platform.database_endpoints
 }
 
 output "secret_arns" {

@@ -20,16 +20,21 @@ output "bastion_public_dns" {
   value = module.bastion.public_dns
 }
 
-output "data_host_private_ip" {
-  value = module.data_host.private_ip
+output "support_host" {
+  description = "Support load balancer: RabbitMQ, OTLP, SMTP sandbox and admin consoles."
+  value       = module.support.host
 }
 
 output "database_endpoints" {
   value = module.rds.endpoints
 }
 
-output "app_asg_name" {
-  value = module.app.asg_name
+output "ecs_cluster_name" {
+  value = module.ecs.cluster_name
+}
+
+output "ecs_asg_names" {
+  value = module.ecs.asg_names
 }
 
 output "secret_arns" {

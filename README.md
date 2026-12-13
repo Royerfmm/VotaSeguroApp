@@ -8,14 +8,14 @@ Digital voting platform: Java (Spring Boot) microservices with web, desktop and 
 | `web/`            | Web console (React) for administrators, analysts and auditors  |
 | `desktop/`        | Desktop app (JavaFX) for polling station officers              |
 | `mobile/`         | Android app (Kotlin) for voters                                |
-| `infra/`          | Terraform (AWS), Compose files of the servers, n8n workflows and scripts |
+| `infra/`          | Terraform (AWS), Lambda authorizer, n8n workflows and scripts  |
 | `.github/`        | CI/CD workflows                                                |
 | `tools/`          | Helper scripts shared by the monorepo                          |
 
 ## Tech stack
 
 Java 21, Spring Boot, PostgreSQL, MySQL, RabbitMQ, n8n, React, JavaFX, Kotlin (Jetpack Compose), Docker,
-Docker Compose, Terraform, AWS, GitHub Actions, OpenTelemetry, Turborepo.
+Docker Compose, Terraform, AWS (ECS, RDS, API Gateway, ECR), GitHub Actions, OpenTelemetry, Turborepo.
 
 ## Run locally
 

@@ -32,6 +32,7 @@ public final class ProblemResponses {
         INVALID_CURRENT_PASSWORD,
         ACCOUNT_NOT_FOUND,
         ACCOUNT_ALREADY_EXISTS,
-        INVALID_ROLE_ASSIGNMENT
+        INVALID_ROLE_ASSIGNMENT,
+        RATE_LIMITED
     }
 }

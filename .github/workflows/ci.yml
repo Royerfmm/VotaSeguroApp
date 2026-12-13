@@ -22,7 +22,7 @@ concurrency:
 jobs:
   # Turborepo compares the commit with its base and lists the changed workspaces; a change in a shared file
   # (tools/, the root package.json, the lockfile, turbo.json or this workflow) selects all of them.
-  # The list of microservices lives in .github/services.json: add a new service there.
+  # Every folder under services/ is tested here; .github/services.json lists the ones deployed to AWS.
   setup:
     runs-on: ubuntu-latest
     outputs:
@@ -30,6 +30,7 @@ jobs:
       web: ${{ steps.affected.outputs.web }}
       desktop: ${{ steps.affected.outputs.desktop }}
       mobile: ${{ steps.affected.outputs.mobile }}
+      lambdas: ${{ steps.affected.outputs.lambdas }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -65,7 +66,10 @@ jobs:
           fi
           echo "Affected workspaces: $(cat affected.json)"
           has() { jq -e --arg n "@votaseguro/$1" 'index($n) != null' affected.json > /dev/null && echo true || echo false; }
-          echo "services=$(jq -c --slurpfile a affected.json '[.[] | select(("@votaseguro/" + .) as $n | $a[0] | index($n))]' .github/services.json)" >> "$GITHUB_OUTPUT"
+          in_folder() { find "$1" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort \
+            | jq -R . | jq -sc --slurpfile a affected.json '[.[] | select(("@votaseguro/" + .) as $n | $a[0] | index($n))]'; }
+          echo "services=$(in_folder services)" >> "$GITHUB_OUTPUT"
+          echo "lambdas=$(jq -c '[.[] | select(test("^@votaseguro/session-authorizer$"))]' affected.json)" >> "$GITHUB_OUTPUT"
           echo "web=$(has web)" >> "$GITHUB_OUTPUT"
           echo "desktop=$(has desktop)" >> "$GITHUB_OUTPUT"
           echo "mobile=$(has mobile)" >> "$GITHUB_OUTPUT"
@@ -165,6 +169,41 @@ jobs:
         with:
           name: unit-web
           path: test-output/web
+          retention-days: 30
+
+  lambda:
+    name: Lambda authorizer
+    needs: setup
+    if: needs.setup.outputs.lambdas != '[]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Test
+        run: |
+          npm ci
+          npx turbo run test:ci --filter=@votaseguro/session-authorizer
+
+      - name: Collect test results
+        if: ${{ !cancelled() }}
+        run: |
+          OUT="test-output/session-authorizer"
+          mkdir -p "$OUT/junit"
+          cp infra/lambda/session-authorizer/reports/*.xml "$OUT/junit/" 2>/dev/null || true
+          python3 .github/scripts/test_summary.py --name "session-authorizer" --kind unit \
+            --junit "$OUT/junit/*.xml" --out "$OUT/summary.json"
+
+      - name: Keep test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-session-authorizer
+          path: test-output/session-authorizer
           retention-days: 30
 
   desktop:

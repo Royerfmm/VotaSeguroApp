@@ -7,7 +7,8 @@
     "services/*",
     "web",
     "desktop",
-    "mobile"
+    "mobile",
+    "infra/lambda/*"
   ],
   "scripts": {
     "build": "turbo run build",
