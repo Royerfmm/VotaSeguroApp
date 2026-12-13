@@ -49,4 +49,23 @@ public class RouteConfig {
                 .filter(circuitBreaker("votingDistrict", FALLBACK))
                 .build();
     }
+
+    @Bean
+    RouterFunction<ServerResponse> electionRoutes(GatewayProperties properties) {
+        return route("election")
+                .route(path("/v1/elections", "/v1/elections/**"), http())
+                .before(uri(properties.electionUrl()))
+                .filter(circuitBreaker("electionService", FALLBACK))
+                .build();
+    }
+
+    @Bean
+    RouterFunction<ServerResponse> candidateRoutes(GatewayProperties properties) {
+        return route("candidate")
+                .route(path("/v1/candidate-lists", "/v1/candidate-lists/**", "/v1/candidates/**",
+                        "/v1/ballots/**"), http())
+                .before(uri(properties.candidateUrl()))
+                .filter(circuitBreaker("candidateService", FALLBACK))
+                .build();
+    }
 }

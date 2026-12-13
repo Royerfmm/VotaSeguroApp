@@ -50,7 +50,11 @@ private val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(viewModel: ProfileViewModel, onSignedOut: (expired: Boolean) -> Unit) {
+fun ProfileScreen(
+    viewModel: ProfileViewModel,
+    onSignedOut: (expired: Boolean) -> Unit,
+    onBack: (() -> Unit)? = null,
+) {
     val controller = viewModel.controller
     val state by controller.state.collectAsStateWithLifecycle()
 
@@ -64,6 +68,9 @@ fun ProfileScreen(viewModel: ProfileViewModel, onSignedOut: (expired: Boolean) -
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.profile_title)) },
+                navigationIcon = {
+                    onBack?.let { back -> TextButton(onClick = back) { Text(stringResource(R.string.common_back)) } }
+                },
                 actions = {
                     TextButton(onClick = controller::signOut) {
                         Text(stringResource(R.string.profile_sign_out))
@@ -146,7 +153,7 @@ private fun ProfileContent(state: ProfileState, profile: VoterProfile, controlle
  * a voter may have no polling place yet: the card then says "Por asignar".
  */
 @Composable
-private fun PollingPlaceCard(profile: VoterProfile) {
+fun PollingPlaceCard(profile: VoterProfile) {
     val place = profile.pollingPlace
     val table = profile.tableNumber
     Card(

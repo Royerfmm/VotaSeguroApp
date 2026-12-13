@@ -169,3 +169,15 @@
     -fx-background-color: #dcfce7;
     -fx-text-fill: #166534;
 }
+
+.ballot-section {
+    -fx-padding: 10;
+    -fx-border-color: #d6dbe1;
+    -fx-border-radius: 6;
+}
+
+.swatch {
+    -fx-min-width: 12;
+    -fx-min-height: 12;
+    -fx-background-radius: 3;
+}

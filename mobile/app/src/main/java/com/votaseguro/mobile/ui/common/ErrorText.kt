@@ -36,6 +36,8 @@ private fun serviceMessage(error: AppError): Int = when (error.code) {
     "WEAK_PASSWORD" -> R.string.error_code_weak_password
     "INVALID_CURRENT_PASSWORD" -> R.string.error_code_invalid_current_password
     "RATE_LIMITED" -> R.string.error_code_rate_limited
+    "BALLOT_NOT_PUBLISHED" -> R.string.error_code_ballot_not_published
+    "ELECTION_NOT_FOUND" -> R.string.error_code_election_not_found
     "SERVICE_UNAVAILABLE" -> R.string.error_status_500
     else -> when (error.status) {
         401 -> R.string.error_status_401

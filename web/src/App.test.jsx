@@ -57,6 +57,8 @@ describe('App', () => {
     expect(screen.getByText('admin (Administrador, Votante)')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Secciones' });
     expect(within(nav).getByRole('button', { name: 'Carga masiva' })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Elecciones' })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Candidatos' })).toBeInTheDocument();
     expect(calls(fetchSpy, '/v1/auth/sessions/current/heartbeat')).toHaveLength(1);
     const loginBody = JSON.parse(calls(fetchSpy, '/v1/auth/login')[0][1].body);
     expect(loginBody.clientType).toBe('WEB');

@@ -1,10 +1,12 @@
 package com.votaseguro.desktop.ui;
 
 import com.votaseguro.desktop.api.ApiException;
+import com.votaseguro.desktop.api.dto.BallotResponse;
 import com.votaseguro.desktop.api.dto.VoterResponse;
 import com.votaseguro.desktop.i18n.Messages;
 import com.votaseguro.desktop.service.CastVoteWizard;
 import com.votaseguro.desktop.service.IdentityVerificationService;
+import com.votaseguro.desktop.service.NoOpenElectionException;
 import com.votaseguro.desktop.service.NotSignedInException;
 import com.votaseguro.desktop.service.VoterInactiveException;
 import com.votaseguro.desktop.verification.IdentityVerification;
@@ -18,7 +20,10 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.RadioButton;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -28,7 +33,8 @@ import javafx.scene.layout.VBox;
 
 /**
  * Main screen of the polling station: the "Realizar voto" wizard. Step 1 verifies the identity of the voter,
- * step 2 is the ballot and step 3 confirms. The closing report is shown as an upcoming feature.
+ * step 2 is the ballot (one mark or blank per authority) and step 3 confirms. The closing report is shown as an
+ * upcoming feature.
  */
 public class CastVoteView {
 
@@ -285,18 +291,7 @@ public class CastVoteView {
         Label voter = new Label(Messages.get("ballot.voter", verified.fullName(), verified.nationalId()));
         voter.setId("ballot-voter");
         voter.getStyleClass().add("subtitle");
-        Label pending = new Label(Messages.get("ballot.pending"));
-        pending.setId("ballot-pending");
-        pending.getStyleClass().add("warning");
-        pending.setWrapText(true);
-        pending.setMaxWidth(Double.MAX_VALUE);
 
-        Button next = new Button(Messages.get("ballot.continue"));
-        next.setId("ballot-continue");
-        next.setOnAction(event -> {
-            wizard.continueToConfirmation();
-            render();
-        });
         Button cancel = new Button(Messages.get("ballot.cancel"));
         cancel.setId("ballot-cancel");
         cancel.getStyleClass().add("button-danger");
@@ -305,8 +300,96 @@ public class CastVoteView {
             Banners.show(outcomeLabel, "warning", Messages.get("ballot.cancelled", verified.nationalId()));
             render();
         });
-        stepContent.getChildren().setAll(heading, voter, pending, new HBox(8, next, cancel));
+
+        BallotResponse ballot = wizard.ballot().orElse(null);
+        if (ballot == null) {
+            loadBallot(heading, voter, cancel);
+            return;
+        }
+
+        Label election = new Label(Messages.get("ballot.election", ballot.electionName()));
+        election.setId("ballot-election");
+        election.getStyleClass().add("muted");
+        Label instructions = new Label(Messages.get("ballot.instructions"));
+        instructions.setWrapText(true);
+        VBox sections = new VBox(12);
+        sections.setId("ballot-sections");
+        for (BallotResponse.Section section : ballot.sections()) {
+            sections.getChildren().add(sectionBox(section));
+        }
+        ScrollPane scroll = new ScrollPane(sections);
+        scroll.setFitToWidth(true);
+        scroll.setPrefViewportHeight(320);
+
+        Button next = new Button(Messages.get("ballot.continue"));
+        next.setId("ballot-continue");
+        next.setOnAction(event -> {
+            wizard.continueToConfirmation();
+            render();
+        });
+        stepContent.getChildren().setAll(heading, voter, election, instructions, scroll, new HBox(8, next, cancel));
         Platform.runLater(next::requestFocus);
+    }
+
+    /** Looks for the open election and its ballot; without one the voter cannot vote yet. */
+    private void loadBallot(Label heading, Label voter, Button cancel) {
+        Label loading = new Label(Messages.get("ballot.loading"));
+        loading.setId("ballot-loading");
+        loading.getStyleClass().add("muted");
+        stepContent.getChildren().setAll(heading, voter, loading, cancel);
+        BackgroundTask.run(
+                wizard::loadBallot,
+                ballot -> render(),
+                error -> {
+                    if (isSessionEnded(error)) {
+                        onSessionEnded.run();
+                        return;
+                    }
+                    Label problem = Banners.create("error");
+                    problem.setId("ballot-error");
+                    Banners.show(problem, error instanceof NoOpenElectionException ? "warning" : "error",
+                            error instanceof NoOpenElectionException
+                                    ? Messages.get("ballot.noOpenElection")
+                                    : ErrorTranslator.toMessage(error));
+                    Button retry = new Button(Messages.get("ballot.retry"));
+                    retry.setId("ballot-retry");
+                    retry.setOnAction(event -> render());
+                    stepContent.getChildren().setAll(heading, voter, problem, new HBox(8, retry, cancel));
+                });
+    }
+
+    /** One authority: one radio button per candidate plus the blank vote, so only one mark is possible. */
+    private VBox sectionBox(BallotResponse.Section section) {
+        Label title = new Label(section.positionName());
+        title.getStyleClass().add("subtitle");
+        ToggleGroup group = new ToggleGroup();
+        VBox box = new VBox(6, title);
+        box.getStyleClass().add("ballot-section");
+        String chosen = wizard.choices().get(section.positionId());
+        for (BallotResponse.Option option : section.options()) {
+            RadioButton radio = new RadioButton(Messages.get("ballot.option", option.ballotNumber(),
+                    option.fullName(), option.listName()));
+            radio.setId("option-" + option.candidateId());
+            radio.setToggleGroup(group);
+            radio.setSelected(option.candidateId().equals(chosen));
+            Region swatch = new Region();
+            swatch.getStyleClass().add("swatch");
+            swatch.setStyle("-fx-background-color: " + safeColor(option.color()) + ";");
+            radio.setGraphic(swatch);
+            radio.setOnAction(event -> wizard.choose(section.positionId(), option.candidateId()));
+            box.getChildren().add(radio);
+        }
+        RadioButton blank = new RadioButton(Messages.get("ballot.blank"));
+        blank.setId("blank-" + section.positionId());
+        blank.setToggleGroup(group);
+        blank.setSelected(chosen == null);
+        blank.setOnAction(event -> wizard.choose(section.positionId(), null));
+        box.getChildren().add(blank);
+        return box;
+    }
+
+    private static String safeColor(String color) {
+        return color != null && color.matches("#[0-9A-Fa-f]{6}") ? color : "#808080";
     }
 
     // Step 3: confirmation
@@ -320,6 +403,22 @@ public class CastVoteView {
         done.getStyleClass().add("success");
         done.setWrapText(true);
         done.setMaxWidth(Double.MAX_VALUE);
+
+        GridPane summary = new GridPane();
+        summary.setId("confirmation-choices");
+        summary.setHgap(16);
+        summary.setVgap(6);
+        BallotResponse ballot = wizard.ballot().orElseThrow();
+        int row = 0;
+        for (BallotResponse.Section section : ballot.sections()) {
+            String candidateId = wizard.choices().get(section.positionId());
+            String choice = candidateId == null
+                    ? Messages.get("ballot.blank")
+                    : section.option(candidateId).map(option -> Messages.get("ballot.option",
+                            option.ballotNumber(), option.fullName(), option.listName())).orElseThrow();
+            addPlainRow(summary, row++, section.positionName(), choice, "choice-" + section.positionId());
+        }
+
         Label pending = new Label(Messages.get("confirmation.pending"));
         pending.getStyleClass().add("muted");
         pending.setWrapText(true);
@@ -331,7 +430,7 @@ public class CastVoteView {
             Banners.hide(outcomeLabel);
             render();
         });
-        stepContent.getChildren().setAll(heading, done, pending, next);
+        stepContent.getChildren().setAll(heading, done, summary, pending, next);
         Platform.runLater(next::requestFocus);
     }
 
@@ -347,7 +446,11 @@ public class CastVoteView {
     }
 
     private static void addRow(GridPane grid, int row, String labelKey, String value, String id) {
-        Label label = new Label(Messages.get(labelKey));
+        addPlainRow(grid, row, Messages.get(labelKey), value, id);
+    }
+
+    private static void addPlainRow(GridPane grid, int row, String labelText, String value, String id) {
+        Label label = new Label(labelText);
         label.getStyleClass().add("field-label");
         Label content = new Label(value);
         content.setId(id);

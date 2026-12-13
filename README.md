@@ -4,7 +4,7 @@ Digital voting platform: Java (Spring Boot) microservices with web, desktop and 
 
 | Folder            | Content                                                        |
 |-------------------|----------------------------------------------------------------|
-| `services/`       | Microservices: api-gateway, auth, voter-registry, voting-district |
+| `services/`       | Microservices: api-gateway, auth, voter-registry, voting-district, election, candidate |
 | `web/`            | Web console (React) for administrators, analysts and auditors  |
 | `desktop/`        | Desktop app (JavaFX) for polling station officers              |
 | `mobile/`         | Android app (Kotlin) for voters                                |
@@ -26,7 +26,8 @@ cp .env.example .env
 docker compose -f compose.dev.yml up -d
 ```
 
-Then start the services with the `dev` profile (auth, voting-district, voter-registry, api-gateway). The apps
+Then start the services with the `dev` profile (auth, voting-district, voter-registry, election, candidate,
+api-gateway). The apps
 call only the API gateway at `http://localhost:8080`. See the README of each folder.
 
 ## Monorepo

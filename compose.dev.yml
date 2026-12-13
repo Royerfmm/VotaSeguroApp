@@ -57,6 +57,42 @@ services:
       timeout: 5s
       retries: 10
 
+  election-db:
+    image: postgres:16-alpine
+    container_name: votaseguro-election-db
+    environment:
+      POSTGRES_DB: ${ELECTION_DB_NAME:-election_db}
+      POSTGRES_USER: ${ELECTION_DB_USER:-election_user}
+      POSTGRES_PASSWORD: ${ELECTION_DB_PASSWORD:-election_pass}
+    ports:
+      - "${ELECTION_DB_PORT:-5435}:5432"
+    volumes:
+      - election-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Candidate uses MySQL, as defined in the architecture (simple relational data).
+  candidate-db:
+    image: mysql:8.4.13
+    container_name: votaseguro-candidate-db
+    environment:
+      MYSQL_DATABASE: ${CANDIDATE_DB_NAME:-candidate_db}
+      MYSQL_USER: ${CANDIDATE_DB_USER:-candidate_user}
+      MYSQL_PASSWORD: ${CANDIDATE_DB_PASSWORD:-candidate_pass}
+      MYSQL_ROOT_PASSWORD: ${CANDIDATE_DB_ROOT_PASSWORD:-candidate_root}
+    ports:
+      - "${CANDIDATE_DB_PORT:-3308}:3306"
+    volumes:
+      - candidate-db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   # Message broker for jobs with retries and dead-letter queues (welcome e-mails, imports).
   # Management console: http://localhost:15672
   rabbitmq:
@@ -148,6 +184,8 @@ volumes:
   auth-db-data:
   voter-registry-db-data:
   voting-district-db-data:
+  election-db-data:
+  candidate-db-data:
   rabbitmq-data:
   n8n-data:
   grafana-lgtm-data:

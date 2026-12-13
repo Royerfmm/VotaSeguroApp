@@ -37,6 +37,8 @@ locals {
     auth            = 8081
     voter-registry  = 8082
     voting-district = 8083
+    election        = 8084
+    candidate       = 8085
   }
 
   # Public API paths of each microservice (the same routes as the api-gateway microservice).
@@ -47,6 +49,8 @@ locals {
       "/v1/provinces", "/v1/provinces/*", "/v1/cantons/*", "/v1/parishes/*", "/v1/faculties", "/v1/faculties/*",
       "/v1/buildings/*",
     ]
+    election  = ["/v1/elections", "/v1/elections/*"]
+    candidate = ["/v1/candidate-lists", "/v1/candidate-lists/*", "/v1/candidates/*", "/v1/ballots/*"]
   }
 
   # Header where API Gateway puts the caller's address (login rate limit of auth).
@@ -200,6 +204,13 @@ locals {
     voter-registry = {
       AUTH_SERVICE_URL            = local.service_url["auth"]
       VOTING_DISTRICT_SERVICE_URL = local.service_url["voting-district"]
+    }
+    election = {
+      VOTING_DISTRICT_SERVICE_URL = local.service_url["voting-district"]
+    }
+    candidate = {
+      ELECTION_SERVICE_URL       = local.service_url["election"]
+      VOTER_REGISTRY_SERVICE_URL = local.service_url["voter-registry"]
     }
   }
   service_secrets = {

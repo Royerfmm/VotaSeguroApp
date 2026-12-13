@@ -11,6 +11,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param authServiceUrl           base URL of the auth service
  * @param voterRegistryUrl         base URL of the voter registry
  * @param votingDistrictUrl        base URL of the voting district service
+ * @param electionUrl              base URL of the election service
+ * @param candidateUrl             base URL of the candidate service
  * @param allowedOrigins           browser origins allowed by CORS (the web console)
  * @param sessionCacheTtl          how long a confirmed active session is trusted before asking auth again
  * @param loginAttemptsPerMinute   login requests accepted per client address and minute
@@ -18,7 +20,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties(prefix = "votaseguro.gateway")
 public record GatewayProperties(URI authServiceUrl, URI voterRegistryUrl, URI votingDistrictUrl,
-                                List<String> allowedOrigins, Duration sessionCacheTtl, int loginAttemptsPerMinute,
+                                URI electionUrl, URI candidateUrl, List<String> allowedOrigins, Duration sessionCacheTtl, int loginAttemptsPerMinute,
                                 int requestsPerMinute) {
 
     public GatewayProperties {

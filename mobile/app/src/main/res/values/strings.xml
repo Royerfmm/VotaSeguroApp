@@ -3,6 +3,27 @@
 <resources>
     <string name="app_name">VotaSeguro</string>
 
+    <string name="common_back">Volver</string>
+
+    <string name="home_loading">Buscando elecciones…</string>
+    <string name="home_welcome_title">Bienvenido a VotaSeguro</string>
+    <string name="home_welcome_text">Por ahora no hay elecciones activas. Cuando el organismo electoral programe una, aparecerá aquí con sus candidatos.</string>
+    <string name="home_elections_heading">Elecciones activas</string>
+    <string name="home_status_open">VOTACIÓN ABIERTA</string>
+    <string name="home_status_scheduled">PROGRAMADA</string>
+    <string name="home_voting_day">Jornada: %1$s, de 07:00 a 17:00</string>
+    <string name="home_positions">Se elige: %1$s</string>
+    <string name="home_see_candidates">Ver candidatos</string>
+    <string name="home_refresh">Actualizar</string>
+    <string name="home_polling_place">Mi lugar de votación</string>
+
+    <string name="ballot_title">Candidatos</string>
+    <string name="ballot_hint">Así aparecerán en la papeleta. El día de la elección podrá elegir un candidato por cada autoridad o votar en blanco.</string>
+    <string name="ballot_no_candidates">Todavía no hay candidatos para esta autoridad.</string>
+    <string name="ballot_list">Lista %1$d: %2$s</string>
+
+    <string name="polling_hint">Lleve su cédula. Si su recinto no es correcto, comuníquese con la administración del proceso electoral.</string>
+
     <string name="login_title">Iniciar sesión</string>
     <string name="login_subtitle">Ingrese con su cédula para ver sus datos y su lugar de votación.</string>
     <string name="login_national_id">Cédula</string>
@@ -74,6 +95,8 @@
     <string name="error_code_password_change_required">Debe cambiar su contraseña temporal antes de continuar.</string>
     <string name="error_code_weak_password">La nueva contraseña debe tener al menos 10 caracteres, con mayúsculas, minúsculas y números, y ser distinta de su cédula y de la contraseña temporal.</string>
     <string name="error_code_invalid_current_password">La contraseña temporal no es correcta.</string>
+    <string name="error_code_ballot_not_published">Los candidatos de esta elección todavía no están publicados.</string>
+    <string name="error_code_election_not_found">La elección ya no está disponible.</string>
     <string name="error_code_rate_limited">Demasiados intentos. Espere un minuto e intente nuevamente.</string>
     <string name="error_status_401">Su sesión no es válida o expiró. Ingrese nuevamente.</string>
     <string name="error_status_403">No tiene permiso para realizar esta acción.</string>
