@@ -6,11 +6,11 @@ own AWS account.
 | Folder           | Content                                                                 |
 |------------------|-------------------------------------------------------------------------|
 | `bootstrap/`     | S3 bucket for the remote state                                          |
-| `modules/`       | network, bastion, data-host, app-cluster, load-balancer, api-gateway, ecr, secrets, config-bucket, web-hosting, platform |
+| `modules/`       | network, bastion, rds, data-host, app-cluster, load-balancer, api-gateway, ecr, secrets, config-bucket, web-hosting, platform |
 | `environments/`  | `qa` and `prod` root configurations                                     |
 
-Each environment: VPC over two availability zones, a data host that runs the databases and RabbitMQ with Docker
-Compose, application hosts in an Auto Scaling Group that run the microservices with Docker Compose, an internal
+Each environment: VPC over two availability zones with a NAT Gateway, one Amazon RDS instance per microservice
+(PostgreSQL or MySQL), a data host that runs RabbitMQ, n8n and the observability stack with Docker Compose, application hosts in an Auto Scaling Group that run the microservices with Docker Compose, an internal
 ALB behind API Gateway, ECR, Secrets Manager and an S3 bucket for the web app. The Compose files are in
 `infra/compose/`. All resources carry the tags `Project`, `Environment`, `CostCenter`, `Component` and `Service`.
 

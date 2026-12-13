@@ -18,7 +18,6 @@ output "data_subnet_ids" {
   value = aws_subnet.data[*].id
 }
 
-output "nat_instance_id" {
-  description = "Id of the NAT instance, or null when a NAT Gateway is used."
-  value       = try(aws_instance.nat[0].id, null)
+output "nat_gateway_id" {
+  value = aws_nat_gateway.this.id
 }

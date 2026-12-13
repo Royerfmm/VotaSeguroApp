@@ -35,9 +35,6 @@ module "network" {
   name_prefix        = local.name_prefix
   vpc_cidr           = var.vpc_cidr
   availability_zones = var.availability_zones
-  nat_mode           = var.nat_mode
-  nat_instance_type  = var.sizing.nat_instance_type
-  ami_id             = local.ami_id
 }
 
 module "bastion" {
@@ -74,6 +71,25 @@ module "secrets" {
   name_prefix          = local.name_prefix
   databases            = var.databases
   recovery_window_days = var.secret_recovery_days
+}
+
+module "rds" {
+  source = "../rds"
+
+  name_prefix = local.name_prefix
+  vpc_id      = module.network.vpc_id
+  subnet_ids  = module.network.data_subnet_ids
+  client_security_group_ids = {
+    app     = module.app.security_group_id
+    bastion = module.bastion.security_group_id
+  }
+  databases             = var.databases
+  passwords             = module.secrets.database_passwords
+  instance_class        = var.database.instance_class
+  allocated_storage     = var.database.allocated_storage
+  backup_retention_days = var.database.backup_retention_days
+  deletion_protection   = var.database.deletion_protection
+  final_snapshot        = var.database.final_snapshot
 }
 
 module "web" {
@@ -131,6 +147,7 @@ module "app" {
   config_version            = module.config.files_version
   compose_version           = var.compose_version
   data_host_ip              = module.data_host.private_ip
+  database_endpoints        = module.rds.endpoints
   ecr_registry              = module.ecr.registry
   web_url                   = module.web.website_url
   image_tag_parameter       = local.image_tag_parameter

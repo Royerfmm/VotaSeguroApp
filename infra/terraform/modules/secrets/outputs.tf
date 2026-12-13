@@ -11,3 +11,9 @@ output "secret_arns" {
     { for name, secret in aws_secretsmanager_secret.database : "${name}-database" => secret.arn }
   )
 }
+
+output "database_passwords" {
+  description = "Password of each database user, by microservice."
+  value       = { for name, password in random_password.database : name => password.result }
+  sensitive   = true
+}

@@ -24,6 +24,10 @@ output "data_host_private_ip" {
   value = module.data_host.private_ip
 }
 
+output "database_endpoints" {
+  value = module.rds.endpoints
+}
+
 output "app_asg_name" {
   value = module.app.asg_name
 }

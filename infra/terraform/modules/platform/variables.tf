@@ -11,11 +11,6 @@ variable "availability_zones" {
   type = list(string)
 }
 
-variable "nat_mode" {
-  description = "instance (NAT instance, low cost) or gateway (managed NAT Gateway)."
-  type        = string
-}
-
 variable "key_name" {
   description = "EC2 key pair (vockey in AWS Academy)."
   type        = string
@@ -38,7 +33,7 @@ variable "services" {
 }
 
 variable "databases" {
-  description = "Database of each microservice (containers on the data host)."
+  description = "Database of each microservice (one Amazon RDS instance each)."
   type = map(object({
     engine   = string
     database = string
@@ -46,11 +41,21 @@ variable "databases" {
   }))
 }
 
+variable "database" {
+  description = "Amazon RDS settings shared by the databases of the environment."
+  type = object({
+    instance_class        = string
+    allocated_storage     = number
+    backup_retention_days = number
+    deletion_protection   = bool
+    final_snapshot        = bool
+  })
+}
+
 variable "sizing" {
   description = "Instance types and host counts of the environment."
   type = object({
     bastion_instance_type = string
-    nat_instance_type     = string
     data_instance_type    = string
     data_volume_size      = number
     app_instance_type     = string

@@ -51,24 +51,11 @@ secret() {
 mkdir -p "$DIR"
 aws s3 sync --region "$REGION" --delete "s3://${config_bucket}/data/" "$DIR/"
 
-AUTH_DB="$(secret auth/database)"
-VOTER_DB="$(secret voter-registry/database)"
-DISTRICT_DB="$(secret voting-district/database)"
 RABBITMQ="$(secret rabbitmq/credentials)"
 SMTP="$(secret smtp/credentials)"
 
 umask 077
 cat > "$DIR/.env" <<ENV
-AUTH_DB_NAME=$(echo "$AUTH_DB" | jq -r .database)
-AUTH_DB_USER=$(echo "$AUTH_DB" | jq -r .username)
-AUTH_DB_PASSWORD=$(echo "$AUTH_DB" | jq -r .password)
-VOTER_REGISTRY_DB_NAME=$(echo "$VOTER_DB" | jq -r .database)
-VOTER_REGISTRY_DB_USER=$(echo "$VOTER_DB" | jq -r .username)
-VOTER_REGISTRY_DB_PASSWORD=$(echo "$VOTER_DB" | jq -r .password)
-VOTING_DISTRICT_DB_NAME=$(echo "$DISTRICT_DB" | jq -r .database)
-VOTING_DISTRICT_DB_USER=$(echo "$DISTRICT_DB" | jq -r .username)
-VOTING_DISTRICT_DB_PASSWORD=$(echo "$DISTRICT_DB" | jq -r .password)
-VOTING_DISTRICT_DB_ROOT_PASSWORD=$(echo "$DISTRICT_DB" | jq -r .root_password)
 RABBITMQ_USER=$(echo "$RABBITMQ" | jq -r .username)
 RABBITMQ_PASSWORD=$(echo "$RABBITMQ" | jq -r .password)
 N8N_ENCRYPTION_KEY=$(secret n8n/encryption-key)

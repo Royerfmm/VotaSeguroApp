@@ -1,61 +1,10 @@
-# Data host of QA and PROD: one database per microservice plus the shared platform tools, as Docker
-# containers. The data lives in Docker volumes on a dedicated EBS volume. The .env file next to this file is
+# Data host of QA and PROD: the shared platform tools (RabbitMQ, n8n, Mailpit, observability) as Docker
+# containers; the databases of the microservices are in Amazon RDS. The data lives in Docker volumes on a
+# dedicated EBS volume. The .env file next to this file is
 # written at boot from AWS Secrets Manager; no password is stored here.
 name: votaseguro-data
 
 services:
-  auth-db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${AUTH_DB_NAME}
-      POSTGRES_USER: ${AUTH_DB_USER}
-      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
-    ports:
-      - "5433:5432"
-    volumes:
-      - auth-db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  voter-registry-db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${VOTER_REGISTRY_DB_NAME}
-      POSTGRES_USER: ${VOTER_REGISTRY_DB_USER}
-      POSTGRES_PASSWORD: ${VOTER_REGISTRY_DB_PASSWORD}
-    ports:
-      - "5434:5432"
-    volumes:
-      - voter-registry-db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  voting-district-db:
-    image: mysql:8.4.13
-    restart: unless-stopped
-    environment:
-      MYSQL_DATABASE: ${VOTING_DISTRICT_DB_NAME}
-      MYSQL_USER: ${VOTING_DISTRICT_DB_USER}
-      MYSQL_PASSWORD: ${VOTING_DISTRICT_DB_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${VOTING_DISTRICT_DB_ROOT_PASSWORD}
-    ports:
-      - "3307:3306"
-    volumes:
-      - voting-district-db-data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
   rabbitmq:
     image: rabbitmq:4.3.8-management
     restart: unless-stopped
@@ -139,9 +88,6 @@ services:
       - grafana-lgtm-data:/data
 
 volumes:
-  auth-db-data:
-  voter-registry-db-data:
-  voting-district-db-data:
   rabbitmq-data:
   n8n-data:
   grafana-lgtm-data:

@@ -1,7 +1,7 @@
 # One VPC per environment over two availability zones, with three subnet tiers:
-#   public: NAT and bastion (the only resources with a public IP)
+#   public: NAT Gateway and bastion (the only resources with a public IP)
 #   app:    application hosts of the Auto Scaling Group and the internal load balancer (private)
-#   data:   data host that runs the database containers (private)
+#   data:   Amazon RDS databases and the data host (private)
 
 locals {
   tags = merge(var.tags, { Component = "network" })
@@ -108,89 +108,16 @@ resource "aws_vpc_endpoint" "s3" {
 
 data "aws_region" "current" {}
 
-# ---------------------------------------------------------------------------------------------------------
-# NAT option 1 (default): NAT instance. About 4 USD per month instead of about 33 USD for a NAT Gateway,
-# which matters with the 50 USD credit of each AWS Academy lab.
-# ---------------------------------------------------------------------------------------------------------
-resource "aws_security_group" "nat" {
-  count = var.nat_mode == "instance" ? 1 : 0
-
-  name        = "${var.name_prefix}-nat-sg"
-  description = "NAT instance: accepts traffic from the private subnets only"
-  vpc_id      = aws_vpc.this.id
-
-  ingress {
-    description = "Traffic from the private subnets"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = concat(local.app_cidrs, local.data_cidrs)
-  }
-
-  egress {
-    description = "Internet access"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  tags = merge(local.tags, { Name = "${var.name_prefix}-nat-sg" })
-}
-
-data "aws_default_tags" "current" {}
-
-resource "aws_instance" "nat" {
-  count = var.nat_mode == "instance" ? 1 : 0
-
-  ami                    = var.ami_id
-  instance_type          = var.nat_instance_type
-  subnet_id              = aws_subnet.public[0].id
-  vpc_security_group_ids = [aws_security_group.nat[0].id]
-  # A NAT forwards packets that are not addressed to itself.
-  source_dest_check = false
-
-  metadata_options {
-    http_tokens = "required"
-  }
-
-  root_block_device {
-    volume_type = "gp3"
-    volume_size = 8
-    encrypted   = true
-    tags        = merge(data.aws_default_tags.current.tags, local.tags, { Name = "${var.name_prefix}-nat-root" })
-  }
-
-  user_data = file("${path.module}/nat-instance.sh")
-  # The script only runs on the first boot: a change replaces the instance.
-  user_data_replace_on_change = true
-
-  tags = merge(local.tags, { Name = "${var.name_prefix}-nat", Role = "nat" })
-}
-
-resource "aws_route" "private_nat_instance" {
-  count = var.nat_mode == "instance" ? 1 : 0
-
-  route_table_id         = aws_route_table.private.id
-  destination_cidr_block = "0.0.0.0/0"
-  network_interface_id   = aws_instance.nat[0].primary_network_interface_id
-}
-
-# ---------------------------------------------------------------------------------------------------------
-# NAT option 2: managed NAT Gateway (more reliable, higher fixed cost).
-# ---------------------------------------------------------------------------------------------------------
+# Managed NAT Gateway: the private subnets reach the internet (ECR, CloudWatch, Secrets Manager, SMTP)
+# through it. It is an AWS service, not an EC2 instance, so it does not count against the instance limit.
 resource "aws_eip" "nat" {
-  count = var.nat_mode == "gateway" ? 1 : 0
-
   domain = "vpc"
 
   tags = merge(local.tags, { Name = "${var.name_prefix}-nat-eip" })
 }
 
 resource "aws_nat_gateway" "this" {
-  count = var.nat_mode == "gateway" ? 1 : 0
-
-  allocation_id = aws_eip.nat[0].id
+  allocation_id = aws_eip.nat.id
   subnet_id     = aws_subnet.public[0].id
 
   tags = merge(local.tags, { Name = "${var.name_prefix}-nat-gw" })
@@ -198,10 +125,8 @@ resource "aws_nat_gateway" "this" {
   depends_on = [aws_internet_gateway.this]
 }
 
-resource "aws_route" "private_nat_gateway" {
-  count = var.nat_mode == "gateway" ? 1 : 0
-
+resource "aws_route" "private_nat" {
   route_table_id         = aws_route_table.private.id
   destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id         = aws_nat_gateway.this[0].id
+  nat_gateway_id         = aws_nat_gateway.this.id
 }

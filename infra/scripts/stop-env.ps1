@@ -37,3 +37,4 @@ if ([string]::IsNullOrWhiteSpace($ids)) {
 
 aws ec2 stop-instances --region $Region --instance-ids ($ids -split '\s+') | Out-Null
 Write-Host "Stopping: $ids"
+Write-Host "The NAT Gateway and the load balancer are not instances: they keep running (and billing) until the environment is destroyed."
