@@ -269,6 +269,16 @@ resource "aws_ecs_service" "service" {
     expression = "attribute:service == ${each.key}"
   }
 
+  # One task per host when there are enough hosts: two tasks on the same host would share its CPU while the
+  # other host sits idle. ECS rebalancing across zones is off because each service only has its own hosts, and
+  # a rebalance that cannot find room keeps the deployment in progress.
+  ordered_placement_strategy {
+    type  = "spread"
+    field = "instanceId"
+  }
+
+  availability_zone_rebalancing = "DISABLED"
+
   propagate_tags = "SERVICE"
 
   tags = merge(local.tags, { Service = each.key })
