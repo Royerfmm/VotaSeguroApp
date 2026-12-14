@@ -7,7 +7,7 @@ each part and run in the CI workflow.
 |---|---|---|---|
 | `functional/` | API functional tests | Postman collection run with Newman | Deploy QA, after the deployment |
 | `e2e/` | End-to-end tests of the web console | Playwright (Chromium) | Deploy QA, after the functional tests |
-| `load/` | Load test of the API | k6 | Deploy QA, after the E2E tests: 100,000 requests in one minute (about 1,667 per second) after a 30 second warm-up |
+| `load/` | Load test of the API | k6 | Deploy QA, after the E2E tests: 50,000 requests in one minute (about 833 per second) after a 30 second warm-up |
 
 All of them sign in with the `qa-automation` account, which only exists in QA. Its password is in AWS Secrets
 Manager (`votaseguro-qa/auth/qa-automation-password`) and the workflows read it from there. Each run registers a

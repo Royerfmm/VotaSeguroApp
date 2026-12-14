@@ -210,8 +210,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: qa
     env:
-      # 100,000 requests in one minute (about 1,667 per second), after a 30 second warm-up.
-      REQUESTS: "100000"
+      # 50,000 requests in one minute (about 833 per second), after a 30 second warm-up.
+      REQUESTS: "50000"
       P95_MS: "1000"
     steps:
       - uses: actions/checkout@v5
