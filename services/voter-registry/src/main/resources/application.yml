@@ -9,6 +9,10 @@ spring:
     url: jdbc:postgresql://${VOTER_REGISTRY_DB_HOST:localhost}:${VOTER_REGISTRY_DB_PORT:5434}/${VOTER_REGISTRY_DB_NAME:voter_registry_db}
     username: ${VOTER_REGISTRY_DB_USER:voter_registry_user}
     password: ${VOTER_REGISTRY_DB_PASSWORD:voter_registry_pass}
+    hikari:
+      # Searches are the busiest queries: 15 connections per task still fit the smallest RDS instance while a
+      # deployment runs old and new tasks side by side.
+      maximum-pool-size: ${VOTER_REGISTRY_DB_POOL_SIZE:15}
   jpa:
     open-in-view: false
     hibernate:
