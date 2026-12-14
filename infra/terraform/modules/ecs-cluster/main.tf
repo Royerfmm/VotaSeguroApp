@@ -242,9 +242,10 @@ resource "aws_ecs_service" "service" {
   desired_count   = each.value.instance_count
   launch_type     = "EC2"
 
-  # Rolling update: the new task starts next to the old one (two ENIs fit on each host) and the old one stops
-  # once the new one is healthy. A deployment that never gets healthy goes back to the previous revision.
-  deployment_minimum_healthy_percent = 100
+  # Rolling update: with one host, the new task starts next to the old one (two ENIs fit on each host) and the
+  # old one stops once the new one is healthy. With two or more hosts, one old task stops first, so a new task
+  # always finds room. A deployment that never gets healthy goes back to the previous revision.
+  deployment_minimum_healthy_percent = each.value.instance_count > 1 ? 50 : 100
   deployment_maximum_percent         = 200
   health_check_grace_period_seconds  = 180
 
