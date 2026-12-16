@@ -1,0 +1,20 @@
+{
+  "name": "votaseguro",
+  "private": true,
+  "description": "VotaSeguro monorepo: microservices, web, desktop and mobile apps, managed with Turborepo",
+  "packageManager": "npm@10.9.4",
+  "workspaces": [
+    "services/*",
+    "web",
+    "desktop",
+    "mobile"
+  ],
+  "scripts": {
+    "build": "turbo run build",
+    "test": "turbo run test:ci",
+    "affected": "turbo ls --affected"
+  },
+  "devDependencies": {
+    "turbo": "2.11.14"
+  }
+}

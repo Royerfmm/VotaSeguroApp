@@ -1,5 +1,5 @@
 {
-  "name": "votaseguro-web",
+  "name": "@votaseguro/web",
   "private": true,
   "version": "0.1.0",
   "description": "VotaSeguro web console for administrators, analysts and auditors",

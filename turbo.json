@@ -1,0 +1,40 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": [
+    "tools/**",
+    ".github/workflows/ci.yml"
+  ],
+  "globalPassThroughEnv": [
+    "JAVA_HOME",
+    "JAVA_TOOL_OPTIONS",
+    "_JAVA_OPTIONS",
+    "MAVEN_OPTS",
+    "GRADLE_OPTS",
+    "GRADLE_USER_HOME",
+    "DOCKER_HOST",
+    "TESTCONTAINERS_*",
+    "CI",
+    "GITHUB_ACTIONS"
+  ],
+  "tasks": {
+    "build": {
+      "outputs": [
+        "dist/**",
+        "target/*.jar"
+      ],
+      "env": [
+        "VITE_*"
+      ]
+    },
+    "test:ci": {
+      "outputs": [
+        "reports/**",
+        "coverage/**",
+        "target/surefire-reports/**",
+        "target/site/jacoco/**",
+        "core/build/test-results/**",
+        "core/build/reports/jacoco/**"
+      ]
+    }
+  }
+}
